@@ -6,7 +6,20 @@ Revisa una landing page en 80 puntos, le pone nota a cada grupo y explica cómo 
 
 - **52 puntos medidos** en un navegador real: celular, velocidad, SEO, lectura por robots e IA, accesibilidad, enlaces y seguridad.
 - **28 puntos de criterio** que evalúa una IA con reglas escritas y citando la página: oferta, textos, atención, diseño y confianza.
-- **Un informe en HTML** con la evidencia, la razón de cada punto y una instrucción lista para pegar en tu IA.
+- **Un entregable en HTML**, en un solo archivo que puedes enviar: los 80 puntos con su evidencia, las capturas y todo lo que se puede arreglar listo para copiar.
+
+## Qué puedes copiar del informe
+
+| Texto | Para qué sirve |
+| --- | --- |
+| Plan completo | Pegarlo en Claude Code, Cursor u otra IA y corregir todo en orden |
+| Lista de tareas | Llevar los arreglos a Notion, GitHub o tu gestor |
+| Resumen | Enviar el resultado por correo o mensaje |
+| Textos propuestos | Reemplazar títulos, botones o descripciones |
+| Código de ejemplo | Resolver lo técnico: SEO, accesibilidad, velocidad y seguridad |
+| Instrucción por punto o por grupo | Corregir solo una parte |
+
+Los textos propuestos aparecen cuando una IA completa los puntos de criterio. Lo que está entre corchetes lo llenas tú.
 
 Mira los [resultados con páginas reales](ejemplos/README.md).
 

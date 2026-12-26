@@ -8,3 +8,11 @@ test("una falla grave limita la nota y cambia el veredicto", () => { const r = p
 test("un juicio sin evidencia queda pendiente", () => { const p = juntar({}, { "oferta-claridad": { estado: "pasa", evidencia: " " } }); assert.equal(p.find(x => x.id === "oferta-claridad").estado, "pendiente"); });
 test("el informe no ejecuta texto de la página ni repite claves", () => { const html = informe({ url: "https://example.com/", fecha: "hoy", dir: ".", puntos: todos("falla", { "textos-titulo": { evidencia: '<img src=x onerror=alert(1)>' } }) }); assert.ok(!html.includes("<img src=x")); assert.ok(!buscarClaves("k=AKIA" + "ABCDEFGHIJKLMNOP", "/a.js")[0].includes("ABCDEFGH")); });
 test("los nombres de archivo no llevan identificadores", () => { assert.equal(archivo("https://x.com/a/foto.webp?uid=123&auto=format"), "foto.webp"); assert.equal(archivo("https://x.com/_next/image?url=%2Fimg%2Fapp.png&w=3840"), "app.png"); assert.equal(archivo("https://x.com/id/f=auto,fit=none"), "una imagen de x.com"); });
+test("el informe trae plan, tareas, textos y código para copiar", () => {
+  const url = "https://example.com/", medidos = { "seo-canonica": { estado: "falla", evidencia: "No hay." }, "seo-titulo": { estado: "mejorable", evidencia: "Corto." } };
+  const puntos = juntar(medidos, { "seo-titulo": { textos: [{ donde: "el título", antes: "Hola", despues: "Título <nuevo>" }, { donde: "vacío", despues: " " }] } }, url), p = puntos.find(x => x.id === "seo-titulo");
+  assert.equal(p.estado, "mejorable"); assert.equal(p.corregido, false); assert.equal(p.textos.length, 1);
+  const html = informe({ url, fecha: "hoy", dir: ".", puntos });
+  for (const t of ['id="plan"', 'id="tareas"', 'id="resumen"', "Título &lt;nuevo&gt;", "- [ ] ", '&lt;link rel=&quot;canonical&quot; href=&quot;https://example.com/&quot;&gt;']) assert.ok(html.includes(t), t);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, "ids repetidos"); for (const [, d] of html.matchAll(/data-de="([^"]+)"/g)) assert.ok(ids.includes(d), d);
+});
