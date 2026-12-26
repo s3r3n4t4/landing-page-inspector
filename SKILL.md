@@ -5,7 +5,7 @@ description: Reviews a published or local landing page on 80 points (offer, copy
 
 # Landing Page Inspector
 
-The program measures 52 points and you judge 28. `<skill>` is the folder that contains this file. It needs Node 22 or newer and Chrome, Edge or Chromium.
+The program measures 52 points and you judge 28. `<skill>` is the folder that contains this file. It needs Node 22 or newer (24 recommended) and Chrome, Edge or Chromium.
 
 ## 1. General, or for one visitor
 

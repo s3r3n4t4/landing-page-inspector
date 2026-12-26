@@ -16,7 +16,7 @@ See the [results on real pages](examples/README.md).
 
 ## Install
 
-You need [Node](https://nodejs.org) 22 or newer and Chrome, Edge or Chromium. There are no dependencies to install.
+You need Chrome, Edge or Chromium, and [Node](https://nodejs.org/en/download). Node 24 is recommended; 22 is the minimum. Whichever you use, install its latest update, which brings the security fixes. There are no dependencies to install.
 
 Choose the assistant you use. The commands are the same in PowerShell, macOS and Linux.
 
