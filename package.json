@@ -1,0 +1,11 @@
+{
+  "name": "landing-page-inspector",
+  "version": "0.1.0",
+  "description": "Revisa una landing page en 80 puntos: oferta, textos, atención, diseño, conversión, celular, velocidad, SEO, robots e IA, accesibilidad, seguridad y más.",
+  "type": "module",
+  "bin": { "landing-page-inspector": "revisar.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" },
+  "keywords": ["landing-page", "review", "seo", "accessibility", "performance", "copywriting", "claude-skill"],
+  "license": "MIT"
+}
