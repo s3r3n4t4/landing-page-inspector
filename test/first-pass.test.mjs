@@ -8,6 +8,10 @@ test("the main button is the same action on both screens", () => {
   assert.equal(m.desktop.t, "Want an account? Sign up free"); assert.equal(m.mobile.t, "Try it free"); assert.equal(status(m).status, "improve");
   assert.equal(status(m).evidence, "Main button: “Want an account? Sign up free” (on mobile, “Try it free”). Visible on desktop without scrolling; on mobile the first one is 2.0 screens down.");
 });
+test("the main button is the one repeated, not the widest", () => {
+  const pair = [b("Start free", "#start", 1100, { w: 112 }), b("See examples", "#tour", 1100, { x: 140, w: 140 })];
+  assert.equal(mainAction(screen(900, 1440, [b("Start free", "#start", 16, { inNav: true, w: 112 }), ...pair]), screen(844, 390, pair)).mobile.t, "Start free");
+});
 test("the main button: a fixed one counts, cards and cookies do not, and the person can name it", () => {
   const buy = b("Buy now", "#buy", 2000), card = b("A long story about a customer", "/story", 200, { w: 380, h: 400 }), cookies = b("Accept all cookies", "", 300), bar = b("Buy now", "#buy", 780, { fixed: true });
   assert.equal(status(mainAction(screen(900, 1440, [b("Buy now", "#buy", 400), card, cookies]), screen(844, 390, [card, cookies, buy, bar]))).status, "pass");

@@ -8,6 +8,7 @@ Checks whether your landing page persuades and whether it works: 52 points measu
 
 - **52 measured points**, checked in a real browser: mobile, speed, SEO, what robots and AI can read, accessibility, links and security.
 - **28 judged points**, evaluated by an AI that follows written criteria and quotes the page: offer, copy, attention, design and trust.
+- **A map of the page** with a number where each change goes, and what already works, so nobody breaks it.
 - **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
 - **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
 - **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. Below, each group has its score and a “See details” button with its points and the evidence; the screenshots open the same way.
@@ -72,7 +73,7 @@ Those messages give you a general review. To review the page for someone in part
 
 ## How to use the report
 
-1. Read the changes. There are seven or fewer, and the first one matters most.
+1. Read the changes. There are seven or fewer, each one is a single task, and the first one matters most. Under each title you see its impact, how long it takes and who can do it. Minor fixes are together at the end.
 2. Untick the ones you do not want.
 3. Press the only button. It copies the ticked changes, with their final texts and sample code.
 4. Paste them into Claude Code, Codex, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.

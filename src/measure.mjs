@@ -46,6 +46,8 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     for (const [u, ms] of b.scripts) { const own = !u || u.split("#")[0] === b.url, name = own ? "code inside the page" : /^https?:/.test(u) ? `${fileName(u)} (${new URL(u).host})` : "code without a file"; code.set(name, (code.get(name) || 0) + ms); }
     d.speed = { lcp: l.lcp, stages: l.stages, lcpBytes: l.lcpBytes, cls: Math.max(...v.map(x => x.cls)), blocking: b.blocking, blockingRuns: v.map(x => Math.round(x.blocking)), scripts: [...code].map(([name, ms]) => ({ name, ms })).sort((x, y) => y.ms - x.ms), lcpElement: l.lcpUrl ? fileName(l.lcpUrl) : l.lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
 
+    d.film = await film().catch(() => []);
+
     d.firstBytes = []; const answers = [];
     for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); const [first, answer] = await t.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return [n.responseStart - (n.domainLookupEnd - n.domainLookupStart), n.responseStart - n.requestStart]; }); d.firstBytes.push(first); answers.push(answer); d.url = await t.evaluate(() => location.href); await t.close(); }
     d.ttfb = median(d.firstBytes); d.answer = median(answers);
@@ -59,10 +61,20 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   } finally { await nav.close(); }
   return d;
 
+  // What people see while the page loads: one more visit, so that taking the pictures does not slow down the ones that are timed.
+  async function film() {
+    const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }), frames = [];
+    t.on(m => { if (m.method !== "Page.screencastFrame") return false; frames.push([m.params.metadata.timestamp * 1000, m.params.data]); t.cdp("Page.screencastFrameAck", { sessionId: m.params.sessionId }).catch(() => {}); return true; });
+    await t.cdp("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 234, maxHeight: 507 }); await t.goTo(url);
+    const [origin, lcp] = await t.evaluate(() => [performance.timeOrigin, window.__lpi.lcp]); await t.cdp("Page.stopScreencast"); await t.close();
+    const step = [500, 1000, 2000, 3000, 4000, 5000].find(k => lcp / k <= 5) || 6000, count = Math.min(6, Math.ceil(lcp / step)), folder = join(dir, "film"), list = []; mkdirSync(folder, { recursive: true });
+    for (let i = 1; i <= count; i++) { const f = frames.filter(([at]) => at > origin && at <= origin + i * step).at(-1); if (f) writeFileSync(join(folder, `${i}.jpg`), Buffer.from(f[1], "base64")); list.push({ ms: i * step, file: f ? `film/${i}.jpg` : "" }); }
+    return list;
+  }
   async function mobile() {
     const t = await nav.newTab({ width: 390, height: 844, mobile: true, language }); await t.goTo(url);
-    d.covered = await t.evaluate(P.covered); d.unnamed.push(...await unnamed(t));
-    await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read); await contrastOverImages(t, d.mobile);
+    d.covered = await t.evaluate(P.covered); const fills = await t.evaluate(P.firstScreen); d.unnamed.push(...await unnamed(t));
+    await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read); d.mobile.fills = fills; await contrastOverImages(t, d.mobile);
     d.screenshots.mobile = await takeScreenshots(t, screenshots, "mobile", 20);
     await t.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await wait(400);
     d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
@@ -99,8 +111,8 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.narrow = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
   }
   async function desktop() {
-    const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); await t.evaluate(P.scrollThrough);
-    d.desktop = await t.evaluate(P.read); await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15);
+    const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); const fills = await t.evaluate(P.firstScreen); await t.evaluate(P.scrollThrough);
+    d.desktop = await t.evaluate(P.read); d.desktop.fills = fills; await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15);
     d.unnamed.push(...await unnamed(t));
     await t.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync("*,*::before,*::after{transition:none!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
     d.focus = [];

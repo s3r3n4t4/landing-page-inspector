@@ -20,8 +20,8 @@ const text = (where, before, after) => ({ where, before, after }), url = "https:
 test("each point goes in one change and each place has one text", () => {
   const first = score(all("pass", { "seo-title": { status: "fail" }, "speed-lcp": { status: "fail" }, "seo-canonical": { status: "improve" } })).first;
   const { changes, notes } = readChanges([{ title: "A", how: "a", points: ["seo-title", "offer-clarity", "nope"], texts: [text("the title", "Hello", "One"), text("The Title", "", "Two"), text("the heading", "hello", "Three"), text("empty", "", " ")] }, { title: "B", how: "b", points: ["seo-title", "speed-lcp"] }, { title: "no how" }], first);
-  assert.deepEqual(changes.map(c => [c.title, c.points.map(p => p.id)]), [["A", ["seo-title"]], ["B", ["speed-lcp"]], ["Finish the small details", ["seo-canonical"]]]);
-  assert.deepEqual(changes[0].texts.map(x => x.after), ["One"]); assert.equal(notes.length, 4);
+  assert.deepEqual(changes.map(c => [c.title, c.points.map(p => p.id)]), [["A", ["seo-title"]], ["B", ["speed-lcp"]], ["One smaller fix", ["seo-canonical"]]]);
+  assert.deepEqual(changes[0].texts.map(x => x.after), ["One"]); assert.equal(notes.length, 6);
 });
 test("without written changes, they are grouped by topic, the most urgent first", () => {
   const first = score(all("improve")).first, { changes } = readChanges(undefined, first); assert.equal(changes.length, GROUPS.length); assert.equal(changes.reduce((s, c) => s + c.points.length, 0), 80); assert.equal(changes[0].points[0].id, first[0].id); assert.ok(changes.every(c => c.title && c.how));
@@ -46,8 +46,15 @@ test("without a visitor or a goal the review is general, and nothing is made up"
   const goal = report({ url, date: "today", dir: ".", points, visitor: readVisitor({ goal: "Know the price.", ...done }) }); assert.ok(goal.includes("The visitor to keep in mind: What they want: Know the price.")); assert.ok(!goal.includes("General review"));
 });
 test("the same words in two languages are two places, and brackets are for the owner", () => {
-  const { changes, notes } = readChanges([{ title: "A", how: "a", points: ["seo-title"], texts: [text("the button, in English", "WhatsApp", "Write to me at [your hours]"), text("the button, in Spanish", "WhatsApp", "Escríbeme en [tu horario]")] }], merge({ "seo-title": { status: "fail", evidence: "Short (mobile-01, desktop-02) title (really)." } }, {}, url).filter(p => p.status === "fail"));
+  const { changes, notes } = readChanges([{ title: "A", how: "a", impact: "high", effort: "minutes", kind: "text", points: ["seo-title"], texts: [text("the button, in English", "WhatsApp", "Write to me at [your hours]"), text("the button, in Spanish", "WhatsApp", "Escríbeme en [tu horario]")] }], merge({ "seo-title": { status: "fail", evidence: "Short (mobile-01, desktop-02) title (really)." } }, {}, url).filter(p => p.status === "fail"));
   assert.equal(notes.length, 0); assert.equal(changes[0].texts.length, 2); const html = report({ url, date: "today", dir: ".", points: merge({ "seo-title": { status: "fail", evidence: "Short (mobile-01, desktop-02) title (really)." } }, {}, url), changes: [{ ...changes[0], points: ["seo-title"] }] });
   assert.ok(html.includes("<b>You fill in:</b> your hours.")); assert.ok(html.includes("- Short title (really).")); assert.match(html, /never publish a bracket/);
 });
 test("a security policy in report-only mode is on its way", () => { const h = { "strict-transport-security": "1", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy-report-only": "default-src 'self'" }, r = evaluate({ url: "https://x.com/", html: "", headers: h, speed: { renderBlocking: ["https://fonts.googleapis.com/css2"] } }); assert.match(r["technical-headers"].evidence, /report-only/); assert.equal(r["speed-render-blocking"].evidence, "1 file delays the first render, and it comes from another site (fonts.googleapis.com)."); });
+test("what is minor goes together at the end, and what works is kept", () => {
+  const points = all("pass", { "seo-title": { status: "fail" }, "seo-canonical": { status: "improve" }, "speed-cache": { status: "improve" } }), first = score(points).first, one = { title: "Fix the title", how: "h", impact: "HIGH", effort: "minutes", kind: "text", points: ["seo-title"] };
+  const { changes, notes } = readChanges([one], first, [{ how: "Add the address.", points: ["seo-canonical"] }, { how: " " }]); assert.equal(changes.length, 2); assert.equal(changes[1].title, "Smaller fixes"); assert.equal(changes[1].small[0].how, "Add the address."); assert.equal(notes.length, 1); assert.match(notes[0], /speed-cache/);
+  assert.match(readChanges([{ ...one, impact: "low" }, { ...one, title: "B", points: [] }], first).notes.join(), /put it first: Fix the title/);
+  const html = report({ url, date: "today", dir: ".", points, keep: ["The headline <b>."], changes: [one], small: [{ how: "Add the address.", points: ["seo-canonical", "speed-cache"] }] });
+  for (const t of ["High impact", "Takes minutes", "What already works", "One smaller fix", "This already works; leave it as it is: The headline &lt;b&gt;.", "- Add the address."]) assert.ok(html.includes(t), t); assert.equal(html.match(/<button/g).length, 1);
+});

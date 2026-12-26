@@ -44,8 +44,8 @@ export async function openBrowser() {
     const { browserContextId } = await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    const cdp = (m, p) => send(m, p, sessionId), events = [];
-    const listen = m => { if (m.sessionId === sessionId) events.push(m); };
+    const cdp = (m, p) => send(m, p, sessionId), events = [], onEvent = []; // a listener that returns true keeps the event out of the list
+    const listen = m => { if (m.sessionId !== sessionId) return; if (onEvent.length) { for (const f of onEvent) if (f(m)) return; } events.push(m); };
     listeners.add(listen);
     await Promise.all(["Page", "Runtime", "Network", "Log"].map(d => cdp(d + ".enable")));
     await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
@@ -65,7 +65,7 @@ export async function openBrowser() {
       return r.result.value;
     };
     return {
-      cdp, events, evaluate,
+      cdp, events, evaluate, on(f) { onEvent.push(f); },
       async goTo(url) {
         const r = await cdp("Page.navigate", { url });
         if (r.errorText) throw new Error(`Could not open ${url}: ${r.errorText}`);

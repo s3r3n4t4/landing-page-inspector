@@ -21,23 +21,40 @@ export function plan(change, page = {}) {
   return google.title || google.description ? { google: { today: { title: page.title || "", description: page.description || "" }, after: { title: google.title || page.title || "", description: google.description || page.description || "" } } } : null;
 }
 
+// The whole page on a phone, with the height at which each change goes. A change that cannot be seen there has no place.
+async function takeMap(nav, shown, { url, folder, language }) {
+  const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, reduceMotion: true });
+  try {
+    await t.goTo(url); await t.evaluate(scrollThrough); await wait(300); const pins = [];
+    for (const p of shown.filter(p => p?.edits)) {
+      await t.evaluate(inPage, "find", p.edits); const at = await t.evaluate(() => { const e = window.__preview.found.find(Boolean); if (!e) return null; const r = e.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth ? { y: Math.round(r.top + scrollY + Math.min(r.height, 60) / 2) } : null; });
+      if (at) pins.push({ n: p.n, ...at });
+    }
+    const height = Math.min(16000, await t.evaluate(() => { scrollTo(0, 0); return document.documentElement.scrollHeight; })); await wait(200);
+    const { data } = await t.cdp("Page.captureScreenshot", { format: "jpeg", quality: 60, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 390, height, scale: .35 } });
+    writeFileSync(join(folder, "map.jpg"), Buffer.from(data, "base64")); return { height, pins: pins.filter(p => p.y < height) };
+  } finally { await t.close(); }
+}
+
 // Takes the images that are missing and returns, for each change, what the report shows. A failure never stops the report.
 export async function previews(changes, { url, dir, language = "en-US,en;q=0.9", page }) {
   const folder = join(dir, "previews"), list = join(folder, "previews.json"), notes = [], old = existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : [];
   const shown = changes.map((c, i) => { const p = plan(c, page); return p && { ...p, key: JSON.stringify([url, p]), n: i + 1 }; });
   const missing = shown.filter(p => p?.edits && !old.some(o => o.n === p.n && o.key === p.key));
   const taken = old.filter(o => shown.some(p => p?.n === o.n && p.key === o.key));
-  if (missing.length) {
+  const mapFile = join(folder, "map.json"), mapKey = JSON.stringify([url, shown.map(p => p?.edits || 0)]), kept = existsSync(mapFile) ? JSON.parse(readFileSync(mapFile, "utf8")) : {}, visible = shown.some(p => p?.edits); let map = visible && kept.key === mapKey ? kept : null;
+  if (missing.length || (visible && !map)) {
     mkdirSync(folder, { recursive: true }); let nav;
     try {
       nav = await openBrowser();
       // Two at a time: enough to be quick without loading the computer or the site.
       const next = async () => { for (let p; (p = missing.shift());) { try { taken.push(await take(nav, p, { url, folder, language })); } catch (e) { notes.push(`The preview of change ${p.n} could not be made: ${e.message.split("\n")[0].replace(/^Error: /, "")}`); } } };
-      await Promise.all([next(), next()]);
+      const mapping = async () => { if (visible && !map) try { map = { key: mapKey, ...await takeMap(nav, shown, { url, folder, language }) }; writeFileSync(mapFile, JSON.stringify(map)); } catch (e) { notes.push(`The map of the page could not be made: ${e.message.split("\n")[0]}`); } };
+      await Promise.all([next(), mapping().then(next)]);
     } catch (e) { notes.push(`The previews could not be made: ${e.message}`); } finally { await nav?.close(); }
     writeFileSync(list, JSON.stringify(taken.sort((a, b) => a.n - b.n), null, 2));
   }
-  return { notes: notes.sort(), shown: shown.map(p => { if (!p || p.google) return p; const t = taken.find(o => o.n === p.n && o.key === p.key); return t ? { screen: p.screen, today: join(folder, t.today), after: t.after && join(folder, t.after) } : null; }) };
+  return { notes: notes.sort(), map: map?.pins.length ? { file: join(folder, "map.jpg"), height: map.height, pins: map.pins } : null, shown: shown.map(p => { if (!p || p.google) return p; const t = taken.find(o => o.n === p.n && o.key === p.key); return t ? { screen: p.screen, today: join(folder, t.today), after: t.after && join(folder, t.after) } : null; }) };
 }
 
 async function take(nav, p, { url, folder, language }) {

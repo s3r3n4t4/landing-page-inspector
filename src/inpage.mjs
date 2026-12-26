@@ -110,6 +110,17 @@ export function read() {
   };
 }
 
+export function firstScreen() { // what fills the first screen, looking at a grid of points
+  const n = { menu: 0, headline: 0, media: 0, text: 0, buttons: 0, empty: 0 }, X = 24, Y = 40, W = document.documentElement.clientWidth;
+  const inText = (e, x, y) => [...e.childNodes].some(k => { if (k.nodeType !== 3 || !k.data.trim()) return false; const r = document.createRange(); r.selectNodeContents(k); return [...r.getClientRects()].some(q => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom); });
+  for (let i = 0; i < X; i++) for (let j = 0; j < Y; j++) {
+    const x = (i + .5) * W / X, y = (j + .5) * innerHeight / Y, e = document.elementFromPoint(x, y); if (!e) { n.empty++; continue; }
+    const s = getComputedStyle(e), solid = e.closest("button,[role=button],a"), look = solid && getComputedStyle(solid);
+    n[e.closest("header,nav") && !e.closest("header h1") ? "menu" : e.closest("h1") && inText(e, x, y) ? "headline" : /^(IMG|VIDEO|CANVAS|IFRAME|PICTURE)$/.test(e.tagName) || e.closest("svg") || s.backgroundImage.includes("url(") ? "media" : look && (look.backgroundImage !== "none" || !/, 0\)$|^transparent$/.test(look.backgroundColor)) ? "buttons" : inText(e, x, y) ? "text" : "empty"]++;
+  }
+  return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, Math.round(100 * v / X / Y)]));
+}
+
 export function covered() { // how much of the screen is covered by something fixed that is not the header
   let n = 0, t = 0, what = "";
   for (let x = 1; x < 10; x++) for (let y = 1; y < 20; y++) {

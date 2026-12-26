@@ -1,6 +1,6 @@
 // The speed findings say where the time goes and which file causes it.
-import { test } from "node:test"; import assert from "node:assert/strict"; import { createServer } from "node:http"; import { mkdtempSync, rmSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
-import { measure } from "../src/measure.mjs"; import { evaluate } from "../src/evaluate.mjs";
+import { test } from "node:test"; import assert from "node:assert/strict"; import { createServer } from "node:http"; import { mkdtempSync, rmSync, statSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
+import { measure } from "../src/measure.mjs"; import { evaluate } from "../src/evaluate.mjs"; import { firstScreenFacts } from "../src/action.mjs";
 const speed = o => evaluate({ url: "https://x.com/", speed: { lcp: 5000, runs: [5000], blocking: 0, blockingRuns: [0], renderBlocking: [], ...o } });
 test("the advice depends on what takes longest", () => {
   const g = (server, delay, download, paint) => ({ stages: { server, delay, download, paint }, lcpElement: "a.jpg", lcpBytes: 900 * 1024 });
@@ -19,6 +19,8 @@ test("finds the slow image and the slow file on a real page", async () => {
   try {
     const d = await measure(`http://127.0.0.1:${s.address().port}/`, { dir, runs: 1 }), g = d.speed.stages, r = evaluate(d);
     assert.equal(d.speed.lcpElement, "hero.svg"); assert.ok(Math.abs(Object.values(g).reduce((a, b) => a + b, 0) - d.speed.lcp) < 5, JSON.stringify(d.speed)); assert.ok(g.download > 1000 && d.speed.lcpBytes > 290000, JSON.stringify(d.speed));
+    assert.ok(d.film.length >= 3 && d.film.length <= 6 && d.film.at(-1).ms >= d.speed.lcp * .7, JSON.stringify(d.film)); assert.ok(statSync(join(dir, d.film.at(-1).file)).size > 500);
+    assert.ok(d.mobile.fills.media > 20 && d.mobile.fills.headline > 0, JSON.stringify(d.mobile.fills)); assert.match(firstScreenFacts(d), /### Phone\n- Space: headline \d+%/);
     assert.match(d.speed.scripts[0]?.name || "", /slow\.js/, JSON.stringify(d.speed)); assert.match(r["speed-blocking"].evidence, /What runs longest: slow\.js/);
   } finally { s.closeAllConnections(); s.close(); rmSync(dir, { recursive: true, force: true }); }
 });
