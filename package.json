@@ -6,7 +6,7 @@
   "bin": { "landing-page-inspector": "inspect.mjs" },
   "engines": { "node": ">=22" },
   "scripts": { "test": "node --test \"test/*.test.mjs\"" },
-  "keywords": ["landing-page", "review", "seo", "accessibility", "performance", "copywriting", "claude-skill"],
+  "keywords": ["landing-page", "review", "seo", "accessibility", "performance", "copywriting", "claude-skill", "codex-skill"],
   "author": "Camilo Salazar Paris",
   "repository": { "type": "git", "url": "git+https://github.com/s3r3n4t4/landing-page-inspector.git" },
   "homepage": "https://github.com/s3r3n4t4/landing-page-inspector#readme",

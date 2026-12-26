@@ -1,6 +1,6 @@
 # Landing Page Inspector
 
-Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a Claude Code skill, and it also runs from the terminal.
+Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a skill for Claude Code and for ChatGPT / Codex, and it also runs from the terminal.
 
 ![A finished review of basecamp.com: the verdict, what this visitor would do and the first change, with its before and after](examples/report.jpg)
 
@@ -18,26 +18,64 @@ See the [results on real pages](examples/README.md).
 
 You need [Node](https://nodejs.org) 22 or newer and Chrome, Edge or Chromium. There are no dependencies to install.
 
+Choose the assistant you use. The commands are the same in PowerShell, macOS and Linux.
+
+### Claude Code
+
 ```
 git clone https://github.com/s3r3n4t4/landing-page-inspector.git "$HOME/.claude/skills/landing-page-inspector"
 ```
 
-The same command works in PowerShell, macOS and Linux. Then open Claude Code and ask:
+Open a new session and type:
 
-> Review my landing page https://example.com
+```
+/landing-page-inspector Review my landing page https://example.com
+```
 
-That gives you a general review. To review it for someone in particular, say who visits, what they want, or both:
+To update it:
+
+```
+git -C "$HOME/.claude/skills/landing-page-inspector" pull
+```
+
+### ChatGPT / Codex
+
+Codex uses the same kind of skill in the terminal, in your editor and in the ChatGPT desktop app, and reads it from this folder:
+
+```
+git clone https://github.com/s3r3n4t4/landing-page-inspector.git "$HOME/.agents/skills/landing-page-inspector"
+```
+
+Open your project in Codex and type:
+
+```
+$landing-page-inspector Review my landing page https://example.com
+```
+
+In the ChatGPT desktop app, type `@` and choose the skill instead of writing `$landing-page-inspector`. If it does not show up, restart the app.
+
+Codex runs without internet access by default, so it will ask for your permission to open the page. Approve it: without it, nothing can be measured.
+
+To update it:
+
+```
+git -C "$HOME/.agents/skills/landing-page-inspector" pull
+```
+
+ChatGPT on the web is not covered: the skill runs a program and opens a browser on your computer.
+
+### What to ask for
+
+Those messages give you a general review. To review the page for someone in particular, say who visits, what they want, or both:
 
 > Review https://example.com as the owner of a small bakery who wants to know the price
-
-To update it, run `git -C "$HOME/.claude/skills/landing-page-inspector" pull`.
 
 ## How to use the report
 
 1. Read the changes. There are seven or fewer, and the first one matters most.
 2. Untick the ones you do not want.
 3. Press the only button. It copies the ticked changes, with their final texts and sample code.
-4. Paste them into Claude Code, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.
+4. Paste them into Claude Code, Codex, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.
 5. Run the review again with `--before` to compare the scores.
 
 You can also copy a single text by hand: press “See the new texts” in a change, and one click selects one whole.

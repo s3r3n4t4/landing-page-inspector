@@ -22,6 +22,8 @@ node "<skill>/inspect.mjs" <address> --visitor "who visits" --goal "what they wa
 
 Leave out `--visitor` and `--goal` if the person did not give them.
 
+It needs internet access and opens a browser. If your environment blocks either one, ask the person for permission to run this same command; do not replace the measurements with your own reading of the page.
+
 It takes from one to three minutes and prints the folder where the report was saved.
 
 - `--out <folder>` chooses where to save it. Use a folder in the person's project or one they can open.
