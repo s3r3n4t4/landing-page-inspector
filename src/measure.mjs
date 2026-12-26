@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openBrowser, wait } from "./browser.mjs";
 import * as P from "./inpage.mjs";
+import { mainAction } from "./action.mjs";
 import { request, requestText, owner, fileName, isAllowed, findKeys, findPrivateFiles, checkLinks } from "./network.mjs";
 
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -39,8 +40,11 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   try {
     log(`Speed on a phone with slow 4G (${runs === 1 ? "once" : runs + " times"})`);
     const v = [];
-    for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); v.push(await t.evaluate(P.speed)); await t.close(); }
-    d.speed = { lcp: median(v.map(x => x.lcp)), cls: Math.max(...v.map(x => x.cls)), blocking: median(v.map(x => x.blocking)), lcpElement: v[0].lcpUrl ? fileName(v[0].lcpUrl) : v[0].lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
+    for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); const x = await t.evaluate(P.speed); x.lcpBytes = requestsFrom(t.events).find(q => q.url === x.lcpUrl)?.bytes || 0; v.push(x); await t.close(); }
+    // The explanation comes from the same visit as the figure, so that its parts add up.
+    const middle = k => [...v].sort((a, b) => a[k] - b[k])[Math.floor(v.length / 2)], l = middle("lcp"), b = middle("blocking"), code = new Map();
+    for (const [u, ms] of b.scripts) { const own = !u || u.split("#")[0] === b.url, name = own ? "code inside the page" : /^https?:/.test(u) ? `${fileName(u)} (${new URL(u).host})` : "code without a file"; code.set(name, (code.get(name) || 0) + ms); }
+    d.speed = { lcp: l.lcp, stages: l.stages, lcpBytes: l.lcpBytes, cls: Math.max(...v.map(x => x.cls)), blocking: b.blocking, blockingRuns: v.map(x => Math.round(x.blocking)), scripts: [...code].map(([name, ms]) => ({ name, ms })).sort((x, y) => y.ms - x.ms), lcpElement: l.lcpUrl ? fileName(l.lcpUrl) : l.lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
 
     d.firstBytes = []; const answers = [];
     for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); const [first, answer] = await t.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return [n.responseStart - (n.domainLookupEnd - n.domainLookupStart), n.responseStart - n.requestStart]; }); d.firstBytes.push(first); answers.push(answer); d.url = await t.evaluate(() => location.href); await t.close(); }
@@ -49,6 +53,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     // From here on time is no longer measured, so the parts run at the same time.
     log("Mobile, desktop, motion and server");
     await Promise.all([mobile(), menu(), narrow(), desktop(), motion()]);
+    d.main = mainAction(d.desktop, d.mobile, cta);
     await Promise.all([server(), sharing(), ...d.desktop.hreflang.filter(([l, h]) => l !== "x-default" && new URL(h).host === new URL(d.url).host).slice(0, 6).map(version)]);
     d.versions.sort((a, b) => a.lang.localeCompare(b.lang));
   } finally { await nav.close(); }
@@ -57,10 +62,20 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   async function mobile() {
     const t = await nav.newTab({ width: 390, height: 844, mobile: true, language }); await t.goTo(url);
     d.covered = await t.evaluate(P.covered); d.unnamed.push(...await unnamed(t));
-    await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read, cta);
+    await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read); await contrastOverImages(t, d.mobile);
     d.screenshots.mobile = await takeScreenshots(t, screenshots, "mobile", 20);
     await t.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await wait(400);
-    d.largeText = await t.evaluate(P.read, "").then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
+    d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
+  }
+  async function contrastOverImages(t, r) {
+    await t.evaluate(P.prepareCapture); const empty = await nav.newTab({ width: 400, height: 300, language });
+    try {
+      for (let i = 0; i < 80; i++) {
+        const items = await t.evaluate(P.nextCapture); if (!items) break; if (!items.length) continue;
+        const { data } = await t.cdp("Page.captureScreenshot", { format: "png" });
+        for (const [k, low, middle] of await empty.evaluate(P.contrastInImage, data, items, r.W)) if (middle >= 1.05) Object.assign(r.texts[k], { contrast: low, overImage: true });
+      }
+    } catch { /* what is left stays without a measurement, and the result says so */ } finally { await empty.close(); await t.evaluate(P.endCapture); }
   }
   // In its own tab: a menu left open would cover everything else.
   async function menu() {
@@ -81,11 +96,11 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   }
   async function narrow() {
     const t = await nav.newTab({ width: 320, height: 640, mobile: true, language }); await t.goTo(url); await t.evaluate(P.scrollThrough);
-    d.narrow = await t.evaluate(P.read, "").then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
+    d.narrow = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
   }
   async function desktop() {
     const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); await t.evaluate(P.scrollThrough);
-    d.desktop = await t.evaluate(P.read, cta); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15);
+    d.desktop = await t.evaluate(P.read); await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15);
     d.unnamed.push(...await unnamed(t));
     await t.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync("*,*::before,*::after{transition:none!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
     d.focus = [];
@@ -137,7 +152,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   }
   async function version([lang, href]) {
     const t = await nav.newTab({ width: 1440, height: 900, language: lang });
-    try { await t.goTo(href); const x = await t.evaluate(P.read, ""); d.versions.push({ lang, href, arrives: x.url, language: x.language, linksBack: x.hreflang.some(([, h]) => h === d.desktop.canonical[0] || h === d.url), text: x.fullText }); } catch (e) { d.versions.push({ lang, href, error: e.message }); }
+    try { await t.goTo(href); const x = await t.evaluate(P.read); d.versions.push({ lang, href, arrives: x.url, language: x.language, linksBack: x.hreflang.some(([, h]) => h === d.desktop.canonical[0] || h === d.url), text: x.fullText }); } catch (e) { d.versions.push({ lang, href, error: e.message }); }
     await t.close();
   }
 }

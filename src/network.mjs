@@ -55,9 +55,9 @@ export async function findPrivateFiles(origin) {
 }
 
 // Messaging links are skipped: they carry phone numbers and there is no need to send them to anyone.
-export async function checkLinks(links, max = 60) {
+export async function checkLinks(links) {
   const list = links.filter(([u]) => /^https?:/.test(u) && !/\/\/(wa\.me|api\.whatsapp\.com|t\.me)\//.test(u)).map(([u, t]) => [u.split("#")[0], t]);
-  const unique = [...new Map(list).entries()], queue = unique.slice(0, max), res = [];
-  await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length) { const [url, text] = queue.shift(); let r = await request(url); r.release(); if (!r.status) { r = await request(url); r.release(); } res.push({ url, text, status: r.status, error: r.error }); } }));
-  return { total: res.length, unchecked: Math.max(0, unique.length - max), broken: res.filter(r => [404, 410].includes(r.status) || /ENOTFOUND|ERR_TLS|CERT/.test(r.error || "")), uncertain: res.filter(r => ![404, 410].includes(r.status) && !(r.status >= 200 && r.status < 400) && !/ENOTFOUND|ERR_TLS|CERT/.test(r.error || "")) };
+  const unique = [...new Map(list).entries()], queue = [...unique], res = [];
+  await Promise.all(Array.from({ length: 10 }, async () => { while (queue.length) { const [url, text] = queue.shift(); let r = await request(url); r.release(); if (!r.status) { r = await request(url); r.release(); } res.push({ url, text, status: r.status, error: r.error }); } }));
+  return { total: res.length, broken: res.filter(r => [404, 410].includes(r.status) || /ENOTFOUND|ERR_TLS|CERT/.test(r.error || "")), uncertain: res.filter(r => ![404, 410].includes(r.status) && !(r.status >= 200 && r.status < 400) && !/ENOTFOUND|ERR_TLS|CERT/.test(r.error || "")) };
 }

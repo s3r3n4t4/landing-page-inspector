@@ -119,7 +119,7 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 
 ## Privacy
 
-The program runs on your computer and has no account or server of its own. It opens the page you give it, checks up to 60 of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
+The program runs on your computer and has no account or server of its own. It opens the page you give it, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
 
 ## Tests
 

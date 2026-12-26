@@ -1,19 +1,24 @@
 // Functions that run INSIDE the page. Each one is sent as text, so it cannot use anything from outside.
 
 export const OBSERVE = `(() => {
-  const o = window.__lpi = { lcp: 0, lcpElement: "", lcpUrl: "", cls: 0, longTasks: [] };
+  const o = window.__lpi = { lcp: 0, lcpElement: "", lcpUrl: "", cls: 0, longTasks: [], scripts: [] };
   const watch = (type, f) => { try { new PerformanceObserver(l => l.getEntries().forEach(f)).observe({ type, buffered: true }); } catch {} };
   watch("largest-contentful-paint", e => { o.lcp = e.startTime; o.lcpUrl = e.url; const n = e.element; o.lcpElement = n ? n.tagName.toLowerCase() + " " + e.url.split("/").pop().slice(0, 60) : e.url; if (n && !e.url) { const t = (n.textContent || "").trim().replace(/\\s+/g, " "); o.lcpElement = "the text “" + (t.length > 60 ? t.slice(0, 60).replace(/ [^ ]*$/, "") + "…" : t) + "”"; } });
   let v = 0, start = 0, last = 0;
   watch("layout-shift", e => { if (e.hadRecentInput) return; if (e.startTime - last > 1000 || e.startTime - start > 5000) { v = 0; start = e.startTime; } last = e.startTime; v += e.value; o.cls = Math.max(o.cls, v); });
   watch("longtask", e => o.longTasks.push([e.startTime, e.duration]));
+  watch("long-animation-frame", e => e.scripts.forEach(s => o.scripts.push([s.sourceURL || "", s.duration])));
 })()`;
 
 // Looking up the address depends on whoever measures, not on the site, so it is taken off.
 export function speed() {
   const n = performance.getEntriesByType("navigation")[0], fcp = performance.getEntriesByName("first-contentful-paint")[0]?.startTime || 0, o = window.__lpi;
   const blocking = o.longTasks.filter(([t, d]) => t + d > fcp).reduce((s, [, d]) => s + Math.max(0, d - 50), 0);
-  return { lcp: Math.max(0, o.lcp - (n.domainLookupEnd - n.domainLookupStart)), lcpElement: o.lcpElement, lcpUrl: o.lcpUrl, cls: o.cls, blocking, fcp, ttfb: n.responseStart - n.requestStart, renderBlocking: performance.getEntriesByType("resource").filter(r => r.renderBlockingStatus === "blocking").map(r => r.name) };
+  // Where the wait goes: the server, until the file starts, its download, and until it is painted. A text has no file.
+  const dns = n.domainLookupEnd - n.domainLookupStart, first = Math.min(n.responseStart, o.lcp), file = o.lcpUrl && performance.getEntriesByType("resource").find(r => r.name === o.lcpUrl);
+  const start = file ? Math.min(Math.max(file.startTime, first), o.lcp) : 0, end = file ? Math.min(Math.max(file.responseEnd, start), o.lcp) : 0;
+  const stages = file ? { server: first - dns, delay: start - first, download: end - start, paint: o.lcp - end } : { server: first - dns, paint: o.lcp - first };
+  return { url: location.href.split("#")[0], stages, scripts: o.scripts, lcp: Math.max(0, o.lcp - dns), lcpElement: o.lcpElement, lcpUrl: o.lcpUrl, cls: o.cls, blocking, fcp, ttfb: n.responseStart - n.requestStart, renderBlocking: performance.getEntriesByType("resource").filter(r => r.renderBlockingStatus === "blocking").map(r => r.name) };
 }
 
 export async function scrollThrough() { // goes down the page so deferred content loads and animations appear
@@ -23,7 +28,7 @@ export async function scrollThrough() { // goes down the page so deferred conten
   await new Promise(r => setTimeout(r, 700)); scrollTo(0, 0); await new Promise(r => setTimeout(r, 250));
 }
 
-export function read(ctaText) {
+export function read() {
   const clean = s => (s || "").replace(/\s+/g, " ").trim();
   const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true, opacityProperty: true })); };
   const name = e => clean(e.getAttribute("aria-label") || e.innerText || e.querySelector("img[alt]")?.alt || e.title || e.value);
@@ -73,10 +78,6 @@ export function read(ctaText) {
     const solid = c[3] > .5 || layer, border = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none";
     return { t: t.slice(0, 80), href: e.getAttribute("href") || "", x: r.left, y: r.top + scrollY, w: r.width, h: r.height, solid: solid || s.backgroundImage !== "none", border, inNav: !!e.closest("header,nav,dialog,[role=navigation]"), status: e.hasAttribute("aria-pressed"), fixed: fixed(e), emphasis: (() => { const f = ownBackground(e.parentElement); return c && c[3] > .5 && f ? contrast(blend(c, f), f) : 1; })() };
   }).filter(b => b.t && b.h >= 28 && (b.solid || b.border) && !b.status);
-  const requested = ctaText && buttons.find(b => b.t.toLowerCase().includes(ctaText.toLowerCase()));
-  const weight = b => b.w * b.h * (b.solid ? 1 + Math.min(b.emphasis, 6) / 2 : 1) * (b.inNav ? .2 : 1);
-  const onScreen = buttons.filter(b => !b.fixed && b.y + b.h <= H).sort((a, b) => weight(b) - weight(a));
-  const primary = requested || onScreen[0] || buttons.filter(b => !b.inNav && !b.fixed).sort((a, b) => a.y - b.y)[0] || null;
 
   // hard-to-tap elements: under 24 px with another one nearby (WCAG 2.2, 2.5.8); links inside a sentence are excluded
   const boxes = interactive.filter(e => !e.closest("dialog:not([open]),[inert],[aria-hidden=true]")).map(e => ({ e, r: e.getBoundingClientRect() }));
@@ -86,6 +87,7 @@ export function read(ctaText) {
   const overflow = document.documentElement.scrollWidth - W;
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   pending.slice(0, 700).forEach(([e, node, color], i) => { if (!color || !color[3] || getComputedStyle(e).webkitBackgroundClip === "text") return; const b = background(e, node); if (!b) return; const c = +contrast(blend(color, b), b).toFixed(2); texts[i].contrast = c < 1.3 ? null : c; });
+  window.__lpiPending = pending.map(([e, node, color], i) => ({ e, node, color, i })).filter(({ e, color, i }) => texts[i].contrast === null && color?.[3] && getComputedStyle(e).webkitBackgroundClip !== "text");
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet); scrollTo(0, 0);
   const paragraphs = [...document.querySelectorAll("p,li,dd")].filter(e => visible(e) && !e.querySelector("p,li,ul,div")).map(e => { const s = getComputedStyle(e), t = clean(e.innerText), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3, r = e.getBoundingClientRect(); return { t: t.slice(0, 90), words: t.split(" ").length, perLine: t.length > 120 && !e.closest("footer") ? Math.round(t.length / Math.max(1, Math.round(r.height / lh))) : 0 }; });
   const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea")].map(e => ({ type: e.type, name: e.name || e.id, label: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), auto: e.autocomplete, px: parseFloat(getComputedStyle(e).fontSize), visible: visible(e) && !e.closest("[aria-hidden=true]") && e.getBoundingClientRect().right + scrollX > 0 })); // without the hidden fields that trap bots
@@ -98,7 +100,7 @@ export function read(ctaText) {
     jsonld: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
     headings: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map(h => [+h.tagName[1], clean(h.textContent).slice(0, 140)]),
     h1Px, largestOther: others.sort((a, b) => b.px - a.px)[0] || null, texts, words: clean(document.body.innerText).split(" ").length, text: document.body.innerText, fullText: (() => { const c = document.body.cloneNode(true); c.querySelectorAll("script,style,noscript,template,svg").forEach(n => n.remove()); return clean([...function* f(n) { for (const k of n.childNodes) k.nodeType === 3 ? yield k.data : yield* f(k); }(c)].join(" ")); })(),
-    firstScreen: texts.filter(x => x.y < H).map(x => x.t).join(" | "), primary, primaryVisible: !!primary && primary.y + primary.h <= H, buttons: buttons.slice(0, 40), smallTargets,
+    firstScreen: texts.filter(x => x.y < H).map(x => x.t).join(" | "), buttons, smallTargets,
     paragraphs, fields, forms: document.forms.length,
     brokenAnchors: [...document.querySelectorAll('a[href^="#"]')].filter(a => a.hash.length > 1 && a.hash !== "#top" && !document.getElementById(decodeURIComponent(a.hash.slice(1)))).map(a => `${name(a) || "link"} → ${a.hash}`),
     links: [...new Map([...document.querySelectorAll("a[href]")].map(a => [a.href, name(a) || clean(a.textContent)])).entries()],
@@ -142,3 +144,43 @@ export function animations() {
 
 // height of a header that stays at the top while scrolling; 0 if there is none
 export const fixedHeader = () => { let e = document.elementFromPoint(innerWidth / 2, 2); for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) { const r = e.getBoundingClientRect(); return scrollY > 0 && r.top <= 2 && r.bottom < innerHeight * .3 ? Math.round(r.bottom) : 0; } return 0; };
+
+// Texts over a photo, a video or a gradient: their background is only known by looking at the screen.
+// prepareCapture hides every text without moving anything; nextCapture brings one to the screen and lists the ones that can be captured with it.
+export function prepareCapture() {
+  const s = window.__lpiSheet = new CSSStyleSheet();
+  s.replaceSync("*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important;transition:none!important;animation-play-state:paused!important;scroll-behavior:auto!important;pointer-events:auto!important}");
+  for (const x of window.__lpiPending) { x.alpha = 1; for (let n = x.e; n; n = n.parentElement) { const c = getComputedStyle(n); x.alpha *= +c.opacity; if (c.mixBlendMode !== "normal") x.done = true; } }
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+}
+export async function nextCapture() {
+  const target = window.__lpiPending.find(x => !x.done); if (!target) return null;
+  target.done = true; target.e.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const W = document.documentElement.clientWidth, H = innerHeight, out = [];
+  for (const x of window.__lpiPending) {
+    if (x.done && x !== target) continue;
+    const g = document.createRange(); g.selectNodeContents(x.node);
+    const r = [...g.getClientRects()].filter(q => q.width > 1 && q.height > 1 && q.left >= 0 && q.right <= W + 1 && q.top >= 0 && q.bottom <= H); if (!r.length) continue;
+    const stack = document.elementsFromPoint(r[0].left + Math.min(r[0].width / 2, 60), r[0].top + r[0].height / 2), i = stack.findIndex(n => n === x.e || x.e.contains(n)); if (i < 0) continue;
+    if (stack.slice(0, i).some(n => { const s = getComputedStyle(n); return /^(IMG|VIDEO|CANVAS|IFRAME)$/.test(n.tagName) || s.backgroundImage !== "none" || !/, 0\)$|^transparent$/.test(s.backgroundColor); })) continue; // something covers it
+    x.done = true; out.push({ i: x.i, color: [...x.color.slice(0, 3), x.color[3] * x.alpha], rects: r.slice(0, 6).map(q => [q.left, q.top, q.width, q.height]) });
+  }
+  return out;
+}
+export function endCapture() { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== window.__lpiSheet); delete window.__lpiPending; scrollTo(0, 0); }
+
+// Runs in an empty tab: the contrast of each text with the pixels behind it. The palest tenth decides, so one bright dot does not.
+export async function contrastInImage(base64, items, width) {
+  const image = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))])), k = image.width / width;
+  const g = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true }); g.drawImage(image, 0, 0);
+  const light = (r, y, b) => { const [p, q, s] = [r, y, b].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * p + .7152 * q + .0722 * s; };
+  return items.map(({ i, color: [r, y, b, a], rects }) => {
+    const all = [];
+    for (const [left, top, w, h] of rects) {
+      const p = g.getImageData(Math.round(left * k), Math.round(top * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))).data, step = Math.max(1, Math.floor(p.length / 4 / 1500));
+      for (let n = 0; n < p.length; n += 4 * step) { const back = light(p[n], p[n + 1], p[n + 2]), front = light(r * a + p[n] * (1 - a), y * a + p[n + 1] * (1 - a), b * a + p[n + 2] * (1 - a)); all.push((Math.max(back, front) + .05) / (Math.min(back, front) + .05)); }
+    }
+    all.sort((m, n) => m - n); return [i, +all[Math.floor(all.length / 10)].toFixed(2), +all[Math.floor(all.length / 2)].toFixed(2)];
+  });
+}
