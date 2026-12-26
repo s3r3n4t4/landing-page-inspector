@@ -10,7 +10,7 @@ Checks whether your landing page persuades and whether it works: 52 points measu
 - **28 judged points**, evaluated by an AI that follows written criteria and quotes the page: offer, copy, attention, design and trust.
 - **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
 - **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
-- **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. The scores, all 80 points, the evidence and the screenshots are folded below.
+- **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. Below, each group has its score and a “See details” button with its points and the evidence; the screenshots open the same way.
 
 See the [results on real pages](examples/README.md).
 
@@ -40,7 +40,7 @@ To update it, run `git -C "$HOME/.claude/skills/landing-page-inspector" pull`.
 4. Paste them into Claude Code, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.
 5. Run the review again with `--before` to compare the scores.
 
-You can also copy a single text by hand: open the new texts of a change, and one click selects one whole.
+You can also copy a single text by hand: press “See the new texts” in a change, and one click selects one whole.
 
 ## Use it without AI
 
