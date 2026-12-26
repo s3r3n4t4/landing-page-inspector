@@ -138,3 +138,6 @@ export function animations() {
   const isVisible = e => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.top < innerHeight && r.bottom > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); };
   return document.getAnimations().filter(a => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity && isVisible(a.effect.target)).map(a => a.animationName || (a.effect.target.innerText || "").trim().slice(0, 40) || "an element without text").filter((x, i, l) => l.indexOf(x) === i).slice(0, 5);
 }
+
+// height of a header that stays at the top while scrolling; 0 if there is none
+export const fixedHeader = () => { let e = document.elementFromPoint(innerWidth / 2, 2); for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) { const r = e.getBoundingClientRect(); return scrollY > 0 && r.top <= 2 && r.bottom < innerHeight * .3 ? Math.round(r.bottom) : 0; } return 0; };

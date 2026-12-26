@@ -5,13 +5,13 @@ export const STATUSES = ["pass", "improve", "fail", "na", "pending"];
 
 // Joins what was measured with what was judged. A judgment without evidence does not count: it stays pending.
 // A measured point can be corrected in judgments.json, with evidence; the report says so.
-// "texts" are proposals ready to paste; they can be added to any point without changing its result.
+// "fix" and "texts" can be added to any point without changing its result.
 export function merge(measured, judgments = {}, url = "") {
   return POINTS.map(p => {
     const a = judgments[p.id], corrected = p.kind === "measured" && STATUSES.includes(a?.status) && a.status !== "pending" && !!String(a.evidence || "").trim();
     const r = p.kind === "measured" && !corrected ? measured[p.id] : a;
     const ok = r && STATUSES.includes(r.status) && String(r.evidence || "").trim();
-    return { ...p, corrected, status: ok ? r.status : "pending", evidence: ok ? String(r.evidence).trim() : "Not evaluated.", fix: ok && r.fix ? r.fix : p.fix, code: (SNIPPETS[p.id] || "").replaceAll("{url}", url),
+    return { ...p, corrected, status: ok ? r.status : "pending", evidence: ok ? String(r.evidence).trim() : "Not evaluated.", fix: String(a?.fix || "").trim() || (ok && r.fix) || p.fix, code: (measured[p.id]?.code ?? SNIPPETS[p.id] ?? "").replaceAll("{url}", url),
       texts: (Array.isArray(a?.texts) ? a.texts : []).filter(t => String(t?.after || "").trim()).map(t => ({ where: String(t.where || "").trim(), before: String(t.before || "").trim(), after: String(t.after).trim() })) };
   });
 }
@@ -21,7 +21,8 @@ export function score(points) {
     const own = points.filter(p => p.group === g.id), counted = own.filter(p => p.status in VALUE), weight = counted.reduce((s, p) => s + p.weight, 0);
     let score = weight ? Math.round(100 * counted.reduce((s, p) => s + p.weight * VALUE[p.status], 0) / weight) : null;
     const critical = counted.some(p => p.critical && p.status === "fail"); if (critical) score = Math.min(score, 40);
-    return { ...g, score, critical, pending: own.filter(p => p.status === "pending").length, label: score === null ? "No score" : score >= 85 ? "Good" : score >= 60 ? "Fair" : "Poor" };
+    const pending = own.filter(p => p.status === "pending").length; if (pending >= own.length / 2) score = null; // too little to score
+    return { ...g, score, critical, pending, label: score === null ? "No score" : score >= 85 ? "Good" : score >= 60 ? "Fair" : "Poor" };
   });
   const first = points.filter(p => p.status === "fail" || p.status === "improve").sort((a, b) => urgency(b) - urgency(a));
   const pending = points.filter(p => p.status === "pending").length;
@@ -43,7 +44,7 @@ const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 export const tally = ({ count: c, pending }, total) => `Out of ${total} points, ${n(c.pass, "passes", "pass")}, ${c.improve} can improve, ${n(c.fail, "fails", "fail")} and ${n(c.na, "does", "do")} not apply.${pending ? ` ${pending} still to evaluate.` : ""}`;
 
 // The texts copied from the report.
-export const instruction = (p, url) => `Fix this point on ${url}: ${lowerFirst(p.title)}.\n${NOTICE}\n\n${steps(p)}\n\n${RULES}`;
-export const plan = (list, url, group = "") => `${list.length === 1 ? "Fix this point" : `Fix these ${list.length} points`}${group ? ` (${group})` : ""} on ${url}${list.length === 1 ? "." : ", in this order."}\n${NOTICE}\n${RULES}\n\n${list.map((p, i) => `${i + 1}. ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]})\n${steps(p)}`).join("\n\n")}`;
+export const instruction = (p, url) => `Make this true on ${url}: ${lowerFirst(p.title)}.\n${NOTICE}\n\n${steps(p)}\n\n${RULES}`;
+export const plan = (list, url, group = "") => `${list.length === 1 ? "Fix this point" : `Fix these ${list.length} points`}${group ? ` (${group})` : ""} on ${url}${list.length === 1 ? "." : ", in this order."} Each title says what should be true.\n${NOTICE}\n${RULES}\n\n${list.map((p, i) => `${i + 1}. ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]})\n${steps(p)}`).join("\n\n")}`;
 export const tasks = (list, url) => `Fixes for ${url}\n\n${list.map(p => `- [ ] ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]}): ${clean(p.fix)}`).join("\n")}`;
 export const summary = (r, url, date, total) => `Review of ${url}, ${date}\n\nResult: ${r.verdict}. ${tally(r, total)}\n\nScore by group:\n${r.groups.map(g => `- ${g.name}: ${g.score ?? "no score"}`).join("\n")}${r.first.length ? `\n\nWhat to fix first:\n${r.first.slice(0, 5).map((p, i) => `${i + 1}. ${clean(p.fix)}`).join("\n")}` : ""}`;

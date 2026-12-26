@@ -8,9 +8,9 @@ export function report({ url, date, points, dir, before }) {
   const r = score(points), previous = before && score(before.points);
   const open = p => p.status === "fail" || p.status === "improve", tone = g => g.label.split(" ")[0].toLowerCase();
   const image = f => { const a = join(dir, "screenshots", f); return existsSync(a) ? `data:image/jpeg;base64,${readFileSync(a).toString("base64")}` : ""; };
-  const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
+  const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
   // Screenshots named in a piece of evidence link to the image.
-  const withShots = t => h(t).replace(/\b(?:desktop|mobile)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
+  const withShots = t => h(t).replace(/\b(?:desktop|mobile|open)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
   const copy = (id, what, text = "Copy") => `<button type="button" class="copy" data-from="${id}" aria-label="${h(text === "Copy" ? `Copy ${what}` : text)}">${h(text)}</button>`;
   const block = (id, title, note, text) => `<div class="copyable"><div><h3>${title}</h3><p>${note}</p></div>${copy(id, "the " + lowerFirst(title))}<details><summary>View the text</summary><pre id="${id}">${h(text)}</pre></details></div>`;
   const proposals = r.first.filter(p => p.texts.length).concat(points.filter(p => p.texts.length && !open(p)));
@@ -42,18 +42,19 @@ summary{cursor:pointer;color:var(--a);min-height:28px}pre{white-space:pre-wrap;o
 <p class="soft">Review of <a href="${h(url)}">${h(url)}</a>, ${h(date)}</p><h1>${r.verdict}</h1>
 <p>${tally(r, points.length)}</p>
 ${pc || phone ? `<div class="views">${pc ? `<img src="${pc}" alt="First screen on desktop">` : ""}${phone ? `<img src="${phone}" alt="First screen on mobile">` : ""}</div>` : ""}
+<h2>What to fix first</h2>${r.first.length ? `<ol class="first">${r.first.slice(0, 5).map(p => `<li>${h(p.fix)} <a href="#${p.id}">See the point: ${h(lowerFirst(p.title))}</a></li>`).join("")}</ol>` : "<p>There is nothing left to fix.</p>"}
 ${r.first.length ? `<h2>Copy and fix</h2><div class="take">
 ${block("plan", "Full plan", `${r.first.length === 1 ? "The only fix" : `All ${r.first.length} fixes in order`}, with texts and code. Paste it into Claude Code, Cursor or another AI.`, plan(r.first, url))}
 ${block("tasks", "Task list", "One checkbox per fix, for Notion, GitHub or your task manager.", tasks(r.first, url))}
 ${block("summary", "Summary to share", "The result, the scores and the most urgent fixes, for an email or a message.", summary(r, url, date, points.length))}</div>` : ""}
 ${proposals.length ? `<h2>Texts ready to paste</h2><p>These are proposals: check that every fact is true before you publish it.</p>${proposals.map(proposal).join("")}` : ""}
-<h2>What to fix first</h2>${r.first.length ? `<ol class="first">${r.first.slice(0, 5).map(p => `<li>${h(p.fix)} <a href="#${p.id}">See the point: ${h(lowerFirst(p.title))}</a></li>`).join("")}</ol>` : "<p>There is nothing left to fix.</p>"}
 <h2>Score by group</h2><div class="table"><table><thead><tr><th>Group</th><th class="bar"></th><th>Score</th>${previous ? "<th>Before</th>" : ""}<th>Status</th></tr></thead><tbody>
 ${r.groups.map((g, i) => `<tr><td><a href="#g-${g.id}">${g.name}</a></td><td class="bar ${tone(g)}"><div class="b"><i style="width:${g.score ?? 0}%"></i></div></td><td class="n">${g.score ?? "–"}</td>${previous ? `<td class="n">${previous.groups[i].score ?? "–"}</td>` : ""}<td class="s ${tone(g)}">${g.label}${g.pending ? ` (${g.pending} not evaluated)` : ""}</td></tr>`).join("\n")}
 </tbody></table></div>
 <h2>All ${points.length} points</h2>
+<p>Each title says how the page should be; the color says whether it is.</p>
 ${r.groups.map(g => { const s = points.filter(p => p.group === g.id), m = s.filter(open).sort((a, b) => r.first.indexOf(a) - r.first.indexOf(b)), o = s.filter(p => !open(p)); return `<section id="g-${g.id}"><h3><span>${g.name}</span><span class="${tone(g)}">${g.score ?? "No score"}</span></h3>${m.length > 1 ? `<p class="all">${copy("g-" + g.id + "-plan", "", `Copy the ${m.length} fixes in this group`)}</p><pre id="g-${g.id}-plan" hidden>${h(plan(m, url, g.name))}</pre>` : ""}${m.map(detail).join("")}${o.length ? `<ul class="rows">${o.map(row).join("")}</ul>` : ""}</section>`; }).join("\n")}
-${shots.length ? `<h2>Screenshots</h2>${[["desktop", "Desktop", 420], ["mobile", "Mobile", 190]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<details class="shots"><summary>${n}: ${f.length} ${f.length === 1 ? "screenshot" : "screenshots"}</summary><div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div></details>` : ""; }).join("")}` : ""}
+${shots.length ? `<h2>Screenshots</h2>${[["desktop", "Desktop", 420], ["open", "Desktop with collapsed sections open", 420], ["mobile", "Mobile", 190]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<details class="shots"><summary>${n}: ${f.length} ${f.length === 1 ? "screenshot" : "screenshots"}</summary><div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div></details>` : ""; }).join("")}` : ""}
 <h2>How to read this review</h2><p>A program checked the measured points in a browser. An AI or a person gave the opinions, using fixed criteria, and they may vary a little. Speed was measured on a simulated phone, not with real visits. This review finds problems; only your visitors can tell you whether the page converts.</p>
 <p id="notice" role="status" class="hidden"></p></main><script>
 const notice = document.getElementById("notice");

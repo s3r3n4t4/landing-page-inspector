@@ -27,7 +27,9 @@ const errors = ev => ev.flatMap(({ method: m, params: p }) =>
 
 async function takeScreenshots(t, dir, name, max) {
   const { height, H } = await t.evaluate(() => ({ height: document.documentElement.scrollHeight, H: innerHeight })), list = [];
-  for (let i = 0, y = 0; y < height && i < max; i++, y += H) { await t.evaluate(y => scrollTo(0, y), y); await wait(250); const f = `${name}-${String(i + 1).padStart(2, "0")}.jpg`; writeFileSync(join(dir, f), await t.screenshot()); list.push(f); }
+  // Each screenshot starts where the previous one ended, minus what a fixed header covers.
+  await t.evaluate(() => scrollTo(0, innerHeight)); await wait(400); const header = await t.evaluate(P.fixedHeader);
+  for (let i = 0, y = 0; y < height && i < max; i++, y += H - header) { await t.evaluate(y => scrollTo(0, y), y); await wait(250); const f = `${name}-${String(i + 1).padStart(2, "0")}.jpg`; writeFileSync(join(dir, f), await t.screenshot()); list.push(f); }
   await t.evaluate(() => scrollTo(0, 0)); return list;
 }
 
@@ -40,9 +42,9 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); v.push(await t.evaluate(P.speed)); await t.close(); }
     d.speed = { lcp: median(v.map(x => x.lcp)), cls: Math.max(...v.map(x => x.cls)), blocking: median(v.map(x => x.blocking)), lcpElement: v[0].lcpUrl ? fileName(v[0].lcpUrl) : v[0].lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
 
-    d.firstBytes = [];
-    for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); d.firstBytes.push(await t.evaluate(() => performance.getEntriesByType("navigation")[0].responseStart)); d.url = await t.evaluate(() => location.href); await t.close(); }
-    d.ttfb = median(d.firstBytes);
+    d.firstBytes = []; const answers = [];
+    for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); const [first, answer] = await t.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return [n.responseStart, n.responseStart - n.requestStart]; }); d.firstBytes.push(first); answers.push(answer); d.url = await t.evaluate(() => location.href); await t.close(); }
+    d.ttfb = median(d.firstBytes); d.answer = median(answers);
 
     // From here on time is no longer measured, so the parts run at the same time.
     log("Mobile, desktop, motion and server");
@@ -91,6 +93,8 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     // Opens collapsed parts so hidden images load. It only presses buttons that declare they open something.
     d.opened = await t.evaluate(async () => { let n = 0; document.querySelectorAll("details:not([open])").forEach(x => { x.open = true; n++; }); for (const b of [...document.querySelectorAll("main button[aria-expanded=false],section button[aria-expanded=false]")].slice(0, 40)) { b.click(); n++; await new Promise(r => setTimeout(r, 60)); } document.querySelectorAll("img").forEach(i => { i.loading = "eager"; }); return n; });
     await wait(400); await t.evaluate(P.scrollThrough);
+    // What was collapsed often holds the proof, so it is captured too.
+    if (d.opened && await t.evaluate(() => document.documentElement.scrollHeight) > d.desktop.height + 200) d.screenshots.open = await takeScreenshots(t, screenshots, "open", 20);
     d.images = await t.evaluate(() => [...document.images].filter(i => i.getAttribute("src")).map(i => { const r = i.getBoundingClientRect(); return { src: i.currentSrc || i.src, broken: i.complete && i.naturalWidth === 0, h: Math.round(r.height), natural: i.naturalWidth, w: Math.round(r.width), zoomable: !!i.closest("button,[role=button]") || /zoom-in/.test(getComputedStyle(i).cursor) }; }));
     const requests = requestsFrom(t.events); d.errors = [...new Set(errors(t.events))];
     // Only what people notice: no analytics calls, which often fail without affecting anyone.
