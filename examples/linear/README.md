@@ -1,6 +1,6 @@
 # Linear
 
-https://linear.app/, December 26, 2026 at 7:36 AM. Out of 52 points, 36 pass, 5 can improve, 8 fail and 3 do not apply.
+https://linear.app/, December 26, 2026 at 3:28 PM. Out of 52 points, 36 pass, 5 can improve, 8 fail and 3 do not apply.
 
 [Back to the results](../README.md)
 
@@ -8,7 +8,7 @@ https://linear.app/, December 26, 2026 at 7:36 AM. Out of 52 points, 36 pass, 5 
 | --- | --- | --- | --- |
 | Copy | Paragraphs are short | Pass | The longest paragraph has 46 words. |
 | Attention and reading | The headline dominates the first screen | Pass | The headline is 44 px on desktop and 24 px on mobile: 1.5 times larger than any other text nearby. |
-| Attention and reading | The main button is visible without scrolling | Pass | Button “Get started”: visible on desktop and visible on mobile without scrolling. |
+| Attention and reading | The main button is visible without scrolling | Pass | Main button: “Get started”. It is visible on desktop and on mobile without scrolling. |
 | Attention and reading | It can be skimmed | Pass | 25 subheadings for 619 words: one every 25. |
 | Visual design | It uses few font sizes | Can improve | 11 sizes: 10, 12, 13, 14, 15, 18, 19, 24, 32, 44, 72 px. |
 | Visual design | It uses one or two typefaces | Pass | Typefaces: Inter Variable, Berkeley Mono. |
@@ -24,10 +24,10 @@ https://linear.app/, December 26, 2026 at 7:36 AM. Out of 52 points, 36 pass, 5 
 | Mobile | Buttons are easy to tap | Can improve | Hard to tap: DPA (25×16 px); AUP (26×16 px). |
 | Mobile | Text is readable without zooming | Fail | 20% of the text is smaller than 12 px. |
 | Mobile | Each field opens the right keyboard | Not applicable | There are no fields to type in. |
-| Speed | The main content appears quickly | Fail | 10.4 s on a simulated phone with slow 4G (median of 5; between 9.6 s and 12.0 s). The main content is: an image from linear.app. |
+| Speed | The main content appears quickly | Fail | 12.0 s on a simulated phone with slow 4G (median of 5; between 9.5 s and 12.0 s). The main content is: an image from linear.app. Where the time goes: 0.2 s waiting for the server, 2.0 s before its file starts to download, 0.6 s downloading it (187 KB), 9.1 s until it is painted. |
 | Speed | The content does not jump while loading | Pass | CLS of 0.002; 0.1 or less is recommended. |
-| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 994 ms on load. |
-| Speed | The server answers quickly | Pass | First response in 43 ms, from this computer and without the address lookup (median of 3; between 42 and 43 ms). The server itself took 19 ms; the rest is the connection, which depends on the distance. |
+| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 1,313 ms on load (median of 5; between 815 ms and 1,424 ms). What runs longest: wJG7TiQR.js (static.linear.app), 1,179 ms; B701YSJz.js (static.linear.app), 200 ms; CKo1p8dQ.js (static.linear.app), 179 ms. |
+| Speed | The server answers quickly | Pass | First response in 47 ms, from this computer and without the address lookup (median of 3; between 47 and 66 ms). The server itself took 23 ms; the rest is the connection, which depends on the distance. |
 | Speed | The page is light | Fail | 6.7 MB in 644 files, with everything open. The heaviest: an image from linear.app (1.0 MB). |
 | Speed | Images are the right size | Pass | No heavy image is shown much smaller than it is. |
 | Speed | It uses compression and caching | Pass | Compressed (br); 534 of 570 static files cached for a week or more. |
@@ -44,7 +44,7 @@ https://linear.app/, December 26, 2026 at 7:36 AM. Out of 52 points, 36 pass, 5 
 | Robots and AI | Search engines and AI assistants can get in | Pass | Allowed: Googlebot, Bingbot, OAI-SearchBot, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot. |
 | Robots and AI | It looks good when shared | Pass | Title, description and an image of 1200×630. |
 | Robots and AI | Links say where they go | Pass | Every link makes sense on its own. |
-| Accessibility | Text contrasts with its background | Fail | Low contrast: “→” (3.45:1, needs 4.5); “Powering more than 50,000 companies” (3.45:1, needs 4.5); “Privacy” (3.45:1, needs 4.5); “Terms” (3.45:1, needs 4.5); and 1 more. 74 texts over an image or gradient could not be measured. |
+| Accessibility | Text contrasts with its background | Fail | Low contrast: “→” (3.45:1, needs 4.5); “Powering more than 50,000 companies” (3.45:1, needs 4.5); “ENG-893” (4.25:1 over an image or gradient, needs 4.5); “ENG-895” (4.25:1 over an image or gradient, needs 4.5); and 4 more. 29 texts could not be measured: “Product”; “Now”; “Contact”; “Log in”; “Home”; “Pulse”; and 23 more. |
 | Accessibility | Buttons and fields have a name | Fail | Without a name: button. |
 | Accessibility | It works with a keyboard | Pass | The first 25 elements show where you are when using Tab. |
 | Accessibility | Images have alternative text | Pass | 34 images, all with their text or marked as decorative. |

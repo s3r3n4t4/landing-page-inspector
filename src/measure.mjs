@@ -8,6 +8,9 @@ import { request, requestText, owner, fileName, isAllowed, findKeys, findPrivate
 
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const ANALYTICS = /google-analytics|googletagmanager|plausible\.io|umami|matomo|usefathom|clarity\.ms|hotjar|posthog|segment\.(io|com)|mixpanel|amplitude|cloudflareinsights|_vercel\/insights|simpleanalytics|goatcounter/i;
+// A tool served from the site's own address is still known by the cookie it leaves.
+const COOKIES = [["PostHog", /^ph_.+_posthog$/], ["Google Analytics", /^_ga(_|$)/], ["Microsoft Clarity", /^_clck$/], ["Matomo", /^_pk_id/], ["Mixpanel", /^mp_.+_mixpanel$/], ["Amplitude", /^(AMP_|amplitude_id)/], ["Hotjar", /^_hjSession/]];
+export const toolsFromCookies = names => COOKIES.filter(([, r]) => names.some(n => r.test(n))).map(([t]) => `${t} (by its cookie)`);
 const ROBOTS = ["Googlebot", "Bingbot", "OAI-SearchBot", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot"];
 
 function requestsFrom(events) {
@@ -140,7 +143,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.headers = doc.headers; d.html = (await t.cdp("Network.getResponseBody", { requestId: doc.id })).body;
     d.keys = [];
     for (const x of requests.filter(x => x.finished && /^(Document|Script|XHR|Fetch)$/.test(x.type) && (x.bytes || 0) < 5e6)) { const b = await t.cdp("Network.getResponseBody", { requestId: x.id }).catch(() => null); if (b && !b.base64Encoded) d.keys.push(...findKeys(b.body, new URL(x.url).pathname)); }
-    d.cookies = (await t.cdp("Network.getCookies")).cookies.map(c => c.name); await t.close();
+    d.cookies = (await t.cdp("Network.getCookies")).cookies.map(c => c.name); if (!d.analytics.length) d.analytics = toolsFromCookies(d.cookies); await t.close();
   }
   async function motion() {
     const t = await nav.newTab({ width: 1440, height: 900, language, reduceMotion: true }); await t.goTo(url); await wait(1200);

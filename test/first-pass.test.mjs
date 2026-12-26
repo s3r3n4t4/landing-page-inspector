@@ -12,6 +12,10 @@ test("the main button is the one repeated, not the widest", () => {
   const pair = [b("Start free", "#start", 1100, { w: 112 }), b("See examples", "#tour", 1100, { x: 140, w: 140 })];
   assert.equal(mainAction(screen(900, 1440, [b("Start free", "#start", 16, { inNav: true, w: 112 }), ...pair]), screen(844, 390, pair)).mobile.t, "Start free");
 });
+test("the same words on each product are a list, not the main button", () => {
+  const cards = ["a", "b", "c", "d", "e"].map((p, i) => b("See details", `/product/${p}`, 4000 + i * 300)), get = b("Get the app", "/app", 16, { inNav: true, w: 120 });
+  const m = mainAction(screen(900, 1440, [get, b("Get the app", "/app", 1200), ...cards]), screen(844, 390, [get, b("Get the app", "/app", 1200), ...cards])); assert.equal(m.desktop.t, "Get the app"); assert.equal(m.mobile.visible, true);
+});
 test("the main button: a fixed one counts, cards and cookies do not, and the person can name it", () => {
   const buy = b("Buy now", "#buy", 2000), card = b("A long story about a customer", "/story", 200, { w: 380, h: 400 }), cookies = b("Accept all cookies", "", 300), bar = b("Buy now", "#buy", 780, { fixed: true });
   assert.equal(status(mainAction(screen(900, 1440, [b("Buy now", "#buy", 400), card, cookies]), screen(844, 390, [card, cookies, buy, bar]))).status, "pass");

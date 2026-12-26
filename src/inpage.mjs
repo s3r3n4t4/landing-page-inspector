@@ -113,11 +113,16 @@ export function read() {
 export function firstScreen() { // what fills the first screen, looking at a grid of points
   const n = { menu: 0, headline: 0, media: 0, text: 0, buttons: 0, empty: 0 }, X = 24, Y = 40, W = document.documentElement.clientWidth;
   const inText = (e, x, y) => [...e.childNodes].some(k => { if (k.nodeType !== 3 || !k.data.trim()) return false; const r = document.createRange(); r.selectNodeContents(k); return [...r.getClientRects()].some(q => x >= q.left && x <= q.right && y >= q.top && y <= q.bottom); });
+  // What counts is what is seen: a clear link or a shade laid over a picture is not, and the picture under it is.
+  const clear = c => /, 0\)$|^transparent$/.test(c), media = (e, s) => /^(IMG|VIDEO|CANVAS|IFRAME|PICTURE)$/.test(e.tagName) || e.closest("svg") || s.backgroundImage.includes("url(");
+  const sheet = new CSSStyleSheet(); sheet.replaceSync("*{pointer-events:auto!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   for (let i = 0; i < X; i++) for (let j = 0; j < Y; j++) {
-    const x = (i + .5) * W / X, y = (j + .5) * innerHeight / Y, e = document.elementFromPoint(x, y); if (!e) { n.empty++; continue; }
+    const x = (i + .5) * W / X, y = (j + .5) * innerHeight / Y, stack = document.elementsFromPoint(x, y).filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    const e = stack.find(e => { const s = getComputedStyle(e); return media(e, s) || inText(e, x, y) || !/^rgba|\/|^transparent$/.test(s.backgroundColor) || (e.closest("button,[role=button],a") && (s.backgroundImage !== "none" || !clear(s.backgroundColor))); }); if (!e) { n.empty++; continue; }
     const s = getComputedStyle(e), solid = e.closest("button,[role=button],a"), look = solid && getComputedStyle(solid);
-    n[e.closest("header,nav") && !e.closest("header h1") ? "menu" : e.closest("h1") && inText(e, x, y) ? "headline" : /^(IMG|VIDEO|CANVAS|IFRAME|PICTURE)$/.test(e.tagName) || e.closest("svg") || s.backgroundImage.includes("url(") ? "media" : look && (look.backgroundImage !== "none" || !/, 0\)$|^transparent$/.test(look.backgroundColor)) ? "buttons" : inText(e, x, y) ? "text" : "empty"]++;
+    n[e.closest("header,nav") && !e.closest("header h1") ? "menu" : e.closest("h1") && inText(e, x, y) ? "headline" : media(e, s) ? "media" : look && (look.backgroundImage !== "none" || !clear(look.backgroundColor)) ? "buttons" : inText(e, x, y) ? "text" : "empty"]++;
   }
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet);
   return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, Math.round(100 * v / X / Y)]));
 }
 

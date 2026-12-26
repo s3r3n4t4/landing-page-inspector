@@ -2,7 +2,7 @@
 
 Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a skill for Claude Code and for ChatGPT / Codex, and it also runs from the terminal.
 
-![A finished review of basecamp.com: the verdict, what this visitor would do and the first change, with its before and after](examples/report.jpg)
+![A finished review of basecamp.com: the verdict, what this visitor would do, what already works, a map of the page and the first change, with its before and after](examples/report.jpg)
 
 *Sample review of basecamp.com. It was asked for as the owner of a 12-person agency who wants to know what it costs. The judged points and the prediction are an AI's opinion. Basecamp did not take part.*
 
