@@ -18,3 +18,7 @@ test("domains with the same owner, and corrections by hand", () => {
   assert.equal(owner("static.linear.app"), owner("linear.app")); assert.equal(owner("www.example.com.mx"), "example.com.mx"); assert.notEqual(owner("a.com.mx"), owner("b.com.mx"));
   const p = merge({ "mobile-menu": { status: "fail", evidence: "x" } }, { "mobile-menu": { status: "pass", evidence: "I opened it by hand." } }).find(x => x.id === "mobile-menu"); assert.equal(p.status, "pass"); assert.ok(p.corrected);
 });
+test("the hidden field that traps bots is not a field without a label", async () => {
+  const form = trap => `<form><div ${trap}><input type="text" name="b_1"></div><input type="email" name="email" aria-label="Your email"><button>Subscribe</button></form>`;
+  for (const trap of ['aria-hidden="true" style="position:absolute;left:0"', 'style="position:absolute;left:-5000px"']) { const r = await inspect(() => ({ "/": ["text/html; charset=utf-8", P.replace("PALE", form(trap))] })); assert.equal(r["conversion-form"].status, "pass", JSON.stringify(r["conversion-form"])); }
+});

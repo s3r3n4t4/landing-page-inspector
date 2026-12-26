@@ -16,6 +16,14 @@ export function merge(measured, judgments = {}, url = "") {
   });
 }
 
+// The visitor: who they are, what they want and what they would do. It does not change any score.
+// Without a person, a result and at least one step, there is nothing to show.
+const RESULTS = { acts: "They would probably do it", explores: "They would probably look around and not act", leaves: "They would probably leave without doing anything" };
+export function readVisitor(v) {
+  const t = k => String(v?.[k] || "").trim(), steps = (Array.isArray(v?.steps) ? v.steps : []).map(s => ({ sees: String(s?.sees || "").trim(), does: String(s?.does || "").trim() })).filter(s => s.sees && s.does);
+  return t("who") && Object.hasOwn(RESULTS, t("result")) && steps.length ? { who: t("who"), goal: t("goal"), whoGiven: v.whoGiven === true, goalGiven: v.goalGiven === true, result: t("result"), title: RESULTS[t("result")], steps, why: t("why"), change: t("change") } : null;
+}
+
 export function score(points) {
   const groups = GROUPS.map(g => {
     const own = points.filter(p => p.group === g.id), counted = own.filter(p => p.status in VALUE), weight = counted.reduce((s, p) => s + p.weight, 0);
@@ -44,7 +52,8 @@ const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 export const tally = ({ count: c, pending }, total) => `Out of ${total} points, ${n(c.pass, "passes", "pass")}, ${c.improve} can improve, ${n(c.fail, "fails", "fail")} and ${n(c.na, "does", "do")} not apply.${pending ? ` ${pending} still to evaluate.` : ""}`;
 
 // The texts copied from the report.
-export const instruction = (p, url) => `Make this true on ${url}: ${lowerFirst(p.title)}.\n${NOTICE}\n\n${steps(p)}\n\n${RULES}`;
-export const plan = (list, url, group = "") => `${list.length === 1 ? "Fix this point" : `Fix these ${list.length} points`}${group ? ` (${group})` : ""} on ${url}${list.length === 1 ? "." : ", in this order."} Each title says what should be true.\n${NOTICE}\n${RULES}\n\n${list.map((p, i) => `${i + 1}. ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]})\n${steps(p)}`).join("\n\n")}`;
+const forWhom = v => v ? `\nThe visitor to keep in mind: ${clean(v.who)}${v.goal ? ` What they want: ${clean(v.goal)}` : ""}` : "";
+export const instruction = (p, url, visitor) => `Make this true on ${url}: ${lowerFirst(p.title)}.${forWhom(visitor)}\n${NOTICE}\n\n${steps(p)}\n\n${RULES}`;
+export const plan = (list, url, group = "", visitor) => `${list.length === 1 ? "Fix this point" : `Fix these ${list.length} points`}${group ? ` (${group})` : ""} on ${url}${list.length === 1 ? "." : ", in this order."} Each title says what should be true.${forWhom(visitor)}\n${NOTICE}\n${RULES}\n\n${list.map((p, i) => `${i + 1}. ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]})\n${steps(p)}`).join("\n\n")}`;
 export const tasks = (list, url) => `Fixes for ${url}\n\n${list.map(p => `- [ ] ${p.title} (${GROUP[p.group]}, ${STATUS[p.status]}): ${clean(p.fix)}`).join("\n")}`;
-export const summary = (r, url, date, total) => `Review of ${url}, ${date}\n\nResult: ${r.verdict}. ${tally(r, total)}\n\nScore by group:\n${r.groups.map(g => `- ${g.name}: ${g.score ?? "no score"}`).join("\n")}${r.first.length ? `\n\nWhat to fix first:\n${r.first.slice(0, 5).map((p, i) => `${i + 1}. ${clean(p.fix)}`).join("\n")}` : ""}`;
+export const summary = (r, url, date, total, v) => `Review of ${url}, ${date}\n\nResult: ${r.verdict}. ${tally(r, total)}\n${v ? `\nVisitor: ${clean(v.who)} ${v.title}.${v.why ? ` ${clean(v.why)}` : ""}\n` : ""}\nScore by group:\n${r.groups.map(g => `- ${g.name}: ${g.score ?? "no score"}`).join("\n")}${r.first.length ? `\n\nWhat to fix first:\n${r.first.slice(0, 5).map((p, i) => `${i + 1}. ${clean(p.fix)}`).join("\n")}` : ""}`;

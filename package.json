@@ -7,7 +7,7 @@
   "engines": { "node": ">=22" },
   "scripts": { "test": "node --test \"test/*.test.mjs\"" },
   "keywords": ["landing-page", "review", "seo", "accessibility", "performance", "copywriting", "claude-skill"],
-  "author": "Camilo Salazar Paris (https://salazarparis.com)",
+  "author": "Camilo Salazar Paris",
   "repository": { "type": "git", "url": "git+https://github.com/s3r3n4t4/landing-page-inspector.git" },
   "homepage": "https://github.com/s3r3n4t4/landing-page-inspector#readme",
   "license": "MIT"

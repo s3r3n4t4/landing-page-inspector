@@ -10,7 +10,7 @@ Five public landing pages, measured on December 26, 2026 from Monterrey, Mexico,
 | [Clip](clip/README.md) | 39 | 7 | 4 | 78 | 60 | 100 | 100 | 80 | 96 |
 | [Konfío](konfio/README.md) | 39 | 7 | 6 | 93 | 42 | 95 | 91 | 90 | 92 |
 | [Linear](linear/README.md) | 36 | 5 | 8 | 78 | 46 | 93 | 81 | 60 | 100 |
-| [Basecamp](basecamp/README.md) | 38 | 8 | 6 | 86 | 37 | 86 | 100 | 100 | 92 |
+| [Basecamp](basecamp/README.md) | 39 | 8 | 5 | 86 | 37 | 86 | 100 | 100 | 92 |
 
 Each group score counts only its measured points.
 
@@ -68,8 +68,8 @@ What to fix first:
 
 What to fix first:
 
-- 15.5 s on a simulated phone with slow 4G (median of 5; between 11.3 s and 15.6 s). The main content is: website-redesign-project-dark-thumbnail.jpg. *Point: the main content appears quickly.*
-- 1 of 2 fields has no label. *Point: the form is short and clear.*
-- Code blocked the simulated phone for 948 ms on load. *Point: it responds from the first tap.*
+- 15.4 s on a simulated phone with slow 4G (median of 5; between 11.4 s and 15.5 s). The main content is: website-redesign-project-dark-thumbnail.jpg. *Point: the main content appears quickly.*
+- Code blocked the simulated phone for 747 ms on load. *Point: it responds from the first tap.*
+- 50% of the text is smaller than 12 px. *Point: text is readable without zooming.*
 
 [All 52 points for Basecamp](basecamp/README.md)
