@@ -1,6 +1,6 @@
 # Basecamp
 
-https://basecamp.com/, December 26, 2026 at 6:54 AM. Out of 52 points, 39 pass, 8 can improve, 5 fail and 0 do not apply.
+https://basecamp.com/, December 26, 2026 at 7:26 AM. Out of 52 points, 40 pass, 7 can improve, 5 fail and 0 do not apply.
 
 [Back to the results](../README.md)
 
@@ -24,10 +24,10 @@ https://basecamp.com/, December 26, 2026 at 6:54 AM. Out of 52 points, 39 pass, 
 | Mobile | Buttons are easy to tap | Pass | Everything tappable measures 24 px or has space around it. |
 | Mobile | Text is readable without zooming | Fail | 50% of the text is smaller than 12 px. |
 | Mobile | Each field opens the right keyboard | Pass | Every field uses the right type. |
-| Speed | The main content appears quickly | Fail | 15.4 s on a simulated phone with slow 4G (median of 5; between 11.4 s and 15.5 s). The main content is: website-redesign-project-dark-thumbnail.jpg. |
+| Speed | The main content appears quickly | Fail | 14.4 s on a simulated phone with slow 4G (median of 5; between 14.4 s and 14.6 s). The main content is: website-redesign-project-dark-thumbnail.jpg. |
 | Speed | The content does not jump while loading | Pass | CLS of 0.003; 0.1 or less is recommended. |
-| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 747 ms on load. |
-| Speed | The server answers quickly | Can improve | First response in 1214 ms, from this computer (median of 3; between 205 and 1417 ms). The server itself took 156 ms; the rest is the connection, which depends on the distance. |
+| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 2487 ms on load. |
+| Speed | The server answers quickly | Pass | First response in 262 ms, from this computer and without the address lookup (median of 3; between 193 and 385 ms). The server itself took 159 ms; the rest is the connection. |
 | Speed | The page is light | Can improve | 3.7 MB in 134 files, with everything open. The heaviest: walkthrough-12-01.webp (367 KB). |
 | Speed | Images are the right size | Can improve | Larger than needed: eron.webp (1600 px shown at 582, 319 KB); chase.webp (1600 px shown at 582, 317 KB). |
 | Speed | It uses compression and caching | Can improve | Compressed (gzip); 0 of 120 static files cached for a week or more. |
@@ -44,7 +44,7 @@ https://basecamp.com/, December 26, 2026 at 6:54 AM. Out of 52 points, 39 pass, 
 | Robots and AI | Search engines and AI assistants can get in | Pass | Allowed: Googlebot, Bingbot, OAI-SearchBot, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot. |
 | Robots and AI | It looks good when shared | Pass | Title, description and an image of 2400×1260. |
 | Robots and AI | Links say where they go | Pass | Every link makes sense on its own. |
-| Accessibility | Text contrasts with its background | Pass | 180 of 213 texts measured, and all of them reach the minimum. 33 texts over an image or gradient could not be measured. |
+| Accessibility | Text contrasts with its background | Pass | 180 of 212 texts measured, and all of them reach the minimum. 32 texts over an image or gradient could not be measured. |
 | Accessibility | Buttons and fields have a name | Pass | Every button, link and field has a name. |
 | Accessibility | It works with a keyboard | Pass | The first 25 elements show where you are when using Tab. |
 | Accessibility | Images have alternative text | Pass | 69 images, all with their text or marked as decorative. |

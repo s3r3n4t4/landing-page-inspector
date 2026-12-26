@@ -1,81 +1,80 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { score, tally, instruction, plan, tasks, summary, lowerFirst } from "./score.mjs";
+import { score, tally, readChanges, intro, change, blanks } from "./score.mjs";
 const h = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const NAME = { pass: "Pass", improve: "Can improve", fail: "Fail", na: "Not applicable", pending: "Pending" };
 
-export function report({ url, date, points, dir, before, visitor }) {
-  const r = score(points), previous = before && score(before.points);
-  const open = p => p.status === "fail" || p.status === "improve", tone = g => g.label.split(" ")[0].toLowerCase();
+// The report answers three questions in this order: how is the page, what do I do, and how do you know.
+// It has a single button. Everything that is not needed to act is folded.
+export function report({ url, date, points, dir, before, visitor, summary, changes: written, previews = [] }) {
+  const r = score(points), previous = before && score(before.points), { changes } = readChanges(written, r.first), many = changes.length !== 1;
   const image = f => { const a = join(dir, "screenshots", f); return existsSync(a) ? `data:image/jpeg;base64,${readFileSync(a).toString("base64")}` : ""; };
   const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
   // Screenshots named in a piece of evidence link to the image.
   const withShots = t => h(t).replace(/\b(?:desktop|mobile|open)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
-  const copy = (id, what, text = "Copy") => `<button type="button" class="copy" data-from="${id}" aria-label="${h(text === "Copy" ? `Copy ${what}` : text)}">${h(text)}</button>`;
-  const block = (id, title, note, text) => `<div class="copyable"><div><h3>${title}</h3><p>${note}</p></div>${copy(id, "the " + lowerFirst(title))}<details><summary>View the text</summary><pre id="${id}">${h(text)}</pre></details></div>`;
-  const proposals = r.first.filter(p => p.texts.length).concat(points.filter(p => p.texts.length && !open(p)));
-  const source = p => p.corrected ? "Corrected by hand" : p.kind === "measured" ? "Measured by the program" : "Opinion with fixed criteria";
-  const detail = p => `<article class="point" id="${p.id}"><h4><span class="s ${p.status}">${NAME[p.status]}</span> ${h(p.title)}</h4>
-<dl><dt>Evidence</dt><dd>${withShots(p.evidence)}</dd><dt>Why it matters</dt><dd>${h(p.why)}</dd><dt>How to fix it</dt><dd>${h(p.fix)}${p.texts.length ? ` <a href="#t-${p.id}">See the proposed text</a>` : ""}</dd></dl>
-${p.code ? `<div class="copyable"><h5>Sample code</h5>${copy("c-" + p.id, "the code")}<pre class="code" id="c-${p.id}">${h(p.code)}</pre></div>` : ""}
-<div class="copyable"><h5>Instruction for your AI</h5>${copy("i-" + p.id, "the instruction")}<details><summary>View the text</summary><pre id="i-${p.id}">${h(instruction(p, url, visitor))}</pre></details></div>
-<p class="source">${source(p)}</p></article>`;
-  const row = p => `<li><span class="s ${p.status}">${NAME[p.status]}</span> <span><b>${h(p.title)}.</b> ${withShots(p.evidence)}<small>${h(p.why)} ${source(p)}.</small></span></li>`;
-  const proposal = p => p.texts.map((t, i) => `<article class="point copyable"${i ? "" : ` id="t-${p.id}"`}><h3>${h(t.where ? t.where[0].toUpperCase() + t.where.slice(1) : p.title)}</h3>${copy(`p-${p.id}-${i}`, `the text for ${t.where || lowerFirst(p.title)}`)}${t.before ? `<p class="today">Today it says: ${h(t.before)}</p>` : ""}<pre id="p-${p.id}-${i}">${h(t.after)}</pre><p class="source">${open(p) ? `Solves: <a href="#${p.id}">${h(lowerFirst(p.title))}</a>` : `Optional: ${h(lowerFirst(p.title))}, which already passes`}</p></article>`).join("");
-  const origin = given => given ? "(given for this review)" : "(proposed by the AI)";
-  const [pc, phone] = [image("desktop-01.jpg"), image("mobile-01.jpg")];
+  const tone = g => g.label.split(" ")[0].toLowerCase(), cover = image("desktop-01.jpg");
+  const number = Object.fromEntries(changes.flatMap((c, i) => c.points.map(p => [p.id, i + 1])));
+  const source = p => p.corrected ? "Corrected by hand" : p.kind === "measured" ? "Measured" : "Opinion";
+  const text = x => `<div class="text"><p class="where">${h(x.where[0].toUpperCase() + x.where.slice(1))}</p>${x.before ? `<p class="today"><span>Today</span><span>${h(x.before)}</span></p>` : ""}<p class="new"><span>New</span><b>${h(x.after)}</b></p></div>`;
+  const file = f => `data:image/jpeg;base64,${readFileSync(f).toString("base64")}`, result = g => `<div class="google"><span>${h(new URL(url).host)}</span><b>${h(g.title || "(no title)")}</b><p>${h(g.description || "(no description)")}</p></div>`;
+  const pair = (p, c) => !p ? "" : `<div class="pair">${[["Today", "poor", p.google ? result(p.google.today) : `<img loading="lazy" src="${file(p.today)}" alt="The page today, with the place marked: ${h(c.title)}">`], ["After", "good", p.google ? result(p.google.after) : p.after && `<img loading="lazy" src="${file(p.after)}" alt="The page with the change made: ${h(c.title)}">`]].map(([t, k, x]) => x ? `<figure><figcaption class="${k}">${t}</figcaption>${x}</figure>` : "").join("")}</div>`;
+  // With a before and after, the texts are folded: the image already shows the main one.
+  const texts = (c, p) => !c.texts.length ? "" : p || c.texts.length > 2 ? `<details><summary>${c.texts.length === 1 ? "The new text" : `The ${c.texts.length} new texts`}</summary>${c.texts.map(text).join("")}</details>` : c.texts.map(text).join("");
+  const card = (c, i) => `<li class="change" id="change-${i + 1}"><input type="checkbox" checked id="use-${i + 1}" aria-label="Include change ${i + 1}: ${h(c.title)}"><div><h3><label for="use-${i + 1}">${i + 1}. ${h(c.title)}</label></h3>
+${c.why ? `<p class="why">${withShots(c.why)}</p>` : ""}<p>${withShots(c.how)}</p>${blanks(c).length ? `<p><b>You fill in:</b> ${h(blanks(c).join("; "))}.</p>` : ""}${pair(previews[i], c)}${texts(c, previews[i])}
+${c.points.length ? `<details><summary>How do we know?</summary><ul class="found">${c.points.map(p => `<li>${withShots(p.evidence)}</li>`).join("")}</ul></details>` : ""}<pre hidden>${h(change(c))}</pre></div></li>`;
+  const row = p => `<li id="${p.id}"><span class="s ${p.status}">${NAME[p.status]}</span> <span><b>${h(p.title)}.</b> ${withShots(p.evidence)}<small>${source(p)}${number[p.id] ? `. <a href="#change-${number[p.id]}">Solved by change ${number[p.id]}</a>` : ""}</small></span></li>`;
+  const group = (g, i) => `<details class="group" id="g-${g.id}"><summary><span>${g.name}${g.pending ? ` <small>(${g.pending} not evaluated)</small>` : ""}</span><span class="b ${tone(g)}"><i style="width:${g.score ?? 0}%"></i></span><span class="n ${tone(g)}">${g.score ?? "–"}</span>${previous ? `<span class="was">before ${previous.groups[i].score ?? "–"}</span>` : ""}</summary><ul class="rows">${points.filter(p => p.group === g.id).sort((a, b) => (number[a.id] || 99) - (number[b.id] || 99)).map(row).join("")}</ul></details>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Review of ${h(new URL(url).host)}</title>
 <style>
 :root{--t:#14181f;--s:#596273;--l:#dfe3ea;--f:#f4f6f9;--a:#1f4fd8;--good:#0b6b43;--fair:#8a5300;--poor:#b3261e}
-*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,"Segoe UI",sans-serif;color:var(--t);background:#fff}main{max-width:1040px;margin:auto;padding:40px 20px 80px}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}h2{font-size:26px;letter-spacing:-.01em;margin:56px 0 16px}h3{font-size:20px;margin:40px 0 12px;display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--l);padding-top:20px}h4{font-size:17px;margin:0 0 10px}
-p{max-width:68ch}a{color:var(--a)}.soft,.source{color:var(--s)}.source{font-size:14px;margin:10px 0 0}.views{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:start;margin-top:28px}.views img{width:100%;border:1px solid var(--l);border-radius:8px;display:block}
-.table{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--l);vertical-align:middle}td.n{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.b{height:8px;background:var(--f);border-radius:4px;min-width:90px}.b i{display:block;height:100%;border-radius:4px;background:currentColor}
-.good,.s.pass{color:var(--good)}.fair,.s.improve{color:var(--fair)}.poor,.s.fail{color:var(--poor)}.no,.s.na,.s.pending{color:var(--s)}.s{font-weight:650;white-space:nowrap}
-.result{font-size:20px;font-weight:650;margin:0 0 14px}.path{margin:0;padding-left:20px}.path li{margin:0 0 8px}.path b{display:block}
-.first{padding-left:22px}.first li{margin:10px 0}.point{background:var(--f);border-radius:10px;padding:18px 20px;margin:12px 0}dl{margin:0;display:grid;grid-template-columns:140px 1fr;gap:6px 16px}dt{color:var(--s)}dd{margin:0;overflow-wrap:anywhere}
-.rows{list-style:none;padding:0}.rows li{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--l);overflow-wrap:anywhere}
-.copyable{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:start}.today{color:var(--s);overflow-wrap:anywhere;max-width:none}.copyable>.today,.copyable>details,.copyable>pre,.copyable>.source{grid-column:1/-1;margin:0;min-width:0}.copyable h3{border:0;margin:0;padding:0;font-size:18px;display:block}.copyable h3+p{margin:4px 0 0;color:var(--s);overflow-wrap:anywhere}.point>.copyable{margin-top:16px;border-top:1px solid var(--l);padding-top:14px;align-items:center}h5{font-size:16px;margin:0}.take>.copyable{padding:18px 0;border-bottom:1px solid var(--l)}
-.code{font-family:ui-monospace,Consolas,monospace;font-size:14px}.all{margin:0 0 4px}small{display:block;font-size:14px;color:var(--s)}.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(var(--w),100%),1fr));margin-top:14px}figure{margin:0;scroll-margin-top:16px}figure img{width:100%;display:block;border:1px solid var(--l);border-radius:8px}figcaption{font-size:14px;color:var(--s);margin-top:4px}
-summary{cursor:pointer;color:var(--a);min-height:28px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;background:#fff;border:1px solid var(--l);border-radius:8px;padding:14px}pre{margin:0}button{font:inherit;padding:9px 16px;min-height:44px;border-radius:8px;border:1px solid var(--a);background:#fff;color:var(--a);cursor:pointer}:focus-visible{outline:3px solid var(--a);outline-offset:2px}
-.hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.shots{margin:12px 0}
-@media(max-width:640px){dl,.rows li{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}.views{grid-template-columns:1fr 90px}.bar{display:none}}
+*{box-sizing:border-box}body{margin:0;font:17px/1.55 system-ui,"Segoe UI",sans-serif;color:var(--t);background:#fff}main{max-width:820px;margin:auto;padding:40px 20px 80px}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}h2{font-size:26px;line-height:1.2;letter-spacing:-.01em;margin:56px 0 8px}h3{font-size:20px;line-height:1.3;margin:0 0 6px}h3 label{cursor:pointer}
+p{margin:0 0 10px;overflow-wrap:anywhere}a{color:var(--a)}small,.soft,.why,.was{color:var(--s)}small{font-size:14px}.soft{font-size:15px}
+.top{display:grid;grid-template-columns:1fr 250px;gap:32px;align-items:start}.top img{width:100%;border:1px solid var(--l);border-radius:8px;display:block}.lead{font-size:20px;line-height:1.45}
+.good{color:var(--good)}.fair{color:var(--fair)}.poor{color:var(--poor)}.no{color:var(--s)}
+.visitor{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor ol{padding-left:22px}.visitor li{margin:0 0 10px}.visitor li b{display:block;font-weight:600}
+.changes{list-style:none;margin:20px 0 0;padding:0}.change{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 16px;padding:26px 0;border-top:1px solid var(--l);scroll-margin-top:12px}.change>input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--a)}.change:has(>input:not(:checked)) div{opacity:.5}
+.text{background:var(--f);border-radius:8px;padding:14px 16px;margin:12px 0}.text p{margin:0}.where{font-weight:600;margin-bottom:6px!important}.today,.new{display:grid;grid-template-columns:52px minmax(0,1fr)}.text span{color:var(--s)}.today{color:var(--s)}.new b{font-weight:600;user-select:all}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}.pair figcaption{font-weight:600;margin:0 0 6px}.pair .poor{color:var(--poor)}.pair .good{color:var(--good)}.google{background:var(--f);border-radius:8px;padding:14px 16px;font-size:15px;overflow-wrap:anywhere}.google span{color:var(--s);font-size:14px}.google b{display:block;font-size:18px;line-height:1.3;font-weight:500;color:#1a0dab;margin:2px 0 4px}.google p{margin:0;color:var(--s)}
+.found{padding-left:20px;margin:8px 0 0}.found li{margin:0 0 6px;overflow-wrap:anywhere}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--l);padding:14px 0;display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}.bar p{margin:0;flex:1 1 280px;font-size:15px;color:var(--s)}
+button{font:inherit;font-weight:600;padding:12px 22px;min-height:48px;border-radius:8px;border:0;background:var(--a);color:#fff;cursor:pointer}button:disabled{background:var(--l);color:var(--s);cursor:default}:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+summary{cursor:pointer;color:var(--a);min-height:28px}.group{border-top:1px solid var(--l)}.group summary{display:flex;gap:16px;align-items:center;padding:11px 0;color:var(--t)}.group summary>span:first-child{flex:1}.b{width:150px;height:8px;background:var(--f);border-radius:4px}.b i{display:block;height:100%;border-radius:4px;background:currentColor}.n{width:34px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.was{font-size:14px;width:76px}
+.rows{list-style:none;margin:0;padding:0 0 16px}.rows li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:10px 0;overflow-wrap:anywhere;font-size:16px}.rows small{display:block}.s{font-weight:600}.s.pass{color:var(--good)}.s.improve{color:var(--fair)}.s.fail{color:var(--poor)}.s.na,.s.pending{color:var(--s)}
+.shots{border-block:1px solid var(--l);padding:11px 0}.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(var(--w),100%),1fr));margin-top:14px}figure{margin:0;scroll-margin-top:16px}figure img{width:100%;display:block;border:1px solid var(--l);border-radius:8px}figcaption{font-size:14px;color:var(--s);margin-top:4px}
+#by-hand{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;border:1px solid var(--l);border-radius:8px;padding:14px;max-height:300px;overflow:auto}
+@media(max-width:640px){.pair{grid-template-columns:1fr}.top{grid-template-columns:1fr}.top img{display:none}.b{width:64px}.rows li{grid-template-columns:1fr;gap:0}.change{gap:0 12px}.bar p{display:none}.bar button{width:100%}}
 </style></head><body><main>
-<p class="soft">Review of <a href="${h(url)}">${h(url)}</a>, ${h(date)}</p><h1>${r.verdict}</h1>
-<p>${tally(r, points.length)}</p>
-${pc || phone ? `<div class="views">${pc ? `<img src="${pc}" alt="First screen on desktop">` : ""}${phone ? `<img src="${phone}" alt="First screen on mobile">` : ""}</div>` : ""}
-${visitor ? `<h2 id="visitor">What this visitor would do</h2><div class="point"><p class="result ${{ acts: "good", explores: "fair", leaves: "poor" }[visitor.result]}">${visitor.title}</p>
-<dl><dt>Visitor</dt><dd>${h(visitor.who)} <span class="soft">${origin(visitor.whoGiven)}</span></dd>${visitor.goal ? `<dt>What they want</dt><dd>${h(visitor.goal)} <span class="soft">${origin(visitor.goalGiven)}</span></dd>` : ""}<dt>Step by step</dt><dd><ol class="path">${visitor.steps.map(s => `<li>${withShots(s.sees)} <b>${h(s.does)}</b></li>`).join("")}</ol></dd>${visitor.why ? `<dt>Why</dt><dd>${withShots(visitor.why)}</dd>` : ""}${visitor.change ? `<dt>What would help most</dt><dd>${h(visitor.change)}</dd>` : ""}</dl>
-<p class="source">A prediction made by reading the page as this person, not a test with real people. It does not change the scores.</p></div>` : ""}
-<h2>What to fix first</h2>${r.first.length ? `<ol class="first">${r.first.slice(0, 5).map(p => `<li>${h(p.fix)} <a href="#${p.id}">See the point: ${h(lowerFirst(p.title))}</a></li>`).join("")}</ol>` : "<p>There is nothing left to fix.</p>"}
-${r.first.length ? `<h2>Copy and fix</h2><div class="take">
-${block("plan", "Full plan", `${r.first.length === 1 ? "The only fix" : `All ${r.first.length} fixes in order`}, with texts and code. Paste it into Claude Code, Cursor or another AI.`, plan(r.first, url, "", visitor))}
-${block("tasks", "Task list", "One checkbox per fix, for Notion, GitHub or your task manager.", tasks(r.first, url))}
-${block("summary", "Summary to share", "The result, the scores and the most urgent fixes, for an email or a message.", summary(r, url, date, points.length, visitor))}</div>` : ""}
-${proposals.length ? `<h2>Texts ready to paste</h2><p>These are proposals: check that every fact is true before you publish it.</p>${proposals.map(proposal).join("")}` : ""}
-<h2>Score by group</h2><div class="table"><table><thead><tr><th>Group</th><th class="bar"></th><th>Score</th>${previous ? "<th>Before</th>" : ""}<th>Status</th></tr></thead><tbody>
-${r.groups.map((g, i) => `<tr><td><a href="#g-${g.id}">${g.name}</a></td><td class="bar ${tone(g)}"><div class="b"><i style="width:${g.score ?? 0}%"></i></div></td><td class="n">${g.score ?? "–"}</td>${previous ? `<td class="n">${previous.groups[i].score ?? "–"}</td>` : ""}<td class="s ${tone(g)}">${g.label}${g.pending ? ` (${g.pending} not evaluated)` : ""}</td></tr>`).join("\n")}
-</tbody></table></div>
-<h2>All ${points.length} points</h2>
-<p>Each title says how the page should be; the color says whether it is.</p>
-${r.groups.map(g => { const s = points.filter(p => p.group === g.id), m = s.filter(open).sort((a, b) => r.first.indexOf(a) - r.first.indexOf(b)), o = s.filter(p => !open(p)); return `<section id="g-${g.id}"><h3><span>${g.name}</span><span class="${tone(g)}">${g.score ?? "No score"}</span></h3>${m.length > 1 ? `<p class="all">${copy("g-" + g.id + "-plan", "", `Copy the ${m.length} fixes in this group`)}</p><pre id="g-${g.id}-plan" hidden>${h(plan(m, url, g.name, visitor))}</pre>` : ""}${m.map(detail).join("")}${o.length ? `<ul class="rows">${o.map(row).join("")}</ul>` : ""}</section>`; }).join("\n")}
-${shots.length ? `<h2>Screenshots</h2>${[["desktop", "Desktop", 420], ["open", "Desktop with collapsed sections open", 420], ["mobile", "Mobile", 190]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<details class="shots"><summary>${n}: ${f.length} ${f.length === 1 ? "screenshot" : "screenshots"}</summary><div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div></details>` : ""; }).join("")}` : ""}
-<h2>How to read this review</h2><p>A program checked the measured points in a browser. An AI or a person gave the opinions, using fixed criteria, and they may vary a little. Speed was measured on a simulated phone, not with real visits. This review finds problems; only your visitors can tell you whether the page converts.</p>
-<p id="notice" role="status" class="hidden"></p></main><script>
-const notice = document.getElementById("notice");
+<div class="top"><div><p class="soft">Review of <a href="${h(url)}">${h(url)}</a><br>${h(date)}</p><h1>${r.verdict}</h1>
+${summary ? `<p class="lead">${h(summary)}</p>` : ""}<p class="soft">${tally(r, points.length)}${visitor ? "" : " General review: no visitor or goal was given."}</p></div>${cover ? `<img src="${cover}" alt="First screen of the page">` : ""}</div>
+${visitor ? `<section class="visitor" id="visitor"><p><b class="${{ acts: "good", explores: "fair", leaves: "poor" }[visitor.result]}">${visitor.title}.</b> ${h(visitor.who)}</p>
+<details><summary>What would they do, and why?</summary>${visitor.goal ? `<p><b>What they want:</b> ${h(visitor.goal)}</p>` : ""}<ol>${visitor.steps.map(s => `<li>${withShots(s.sees)} <b>${h(s.does)}</b></li>`).join("")}</ol>${visitor.why ? `<p><b>Why:</b> ${withShots(visitor.why)}</p>` : ""}<p class="soft">A prediction made by reading the page as this person, not a test with real people.</p></details></section>` : ""}
+${changes.length ? `<section><h2>${many ? `${changes.length} changes, in order` : "One change"}</h2><p>${many ? "Start with the first one: it matters most." : "It is the only thing left to fix."} The button copies ${many ? "them all" : "it"} for your AI. Untick what you do not want.${previews.some(p => p?.after || p?.google) ? " “After” is a preview: the real result may vary a little." : ""}</p>
+<ol class="changes">${changes.map(card).join("")}</ol>
+<div class="bar"><button type="button" id="copy">Copy ${many ? `the ${changes.length} changes` : "the change"}</button><p id="notice" role="status">Paste it into Claude Code, Cursor or another AI that can edit your page.</p></div><pre id="intro" hidden>${h(intro(url, visitor))}</pre><pre id="by-hand" tabindex="0" hidden></pre></section>` : "<h2>Nothing to change</h2><p>Every point that applies passes.</p>"}
+<h2>Score by group</h2><p>Only if you want the detail: open a group to see its points and the evidence for each one.</p>
+${r.groups.map(group).join("\n")}
+${shots.length ? `<details class="shots"><summary>Screenshots (${shots.length})</summary>${[["mobile", "Mobile", 170], ["desktop", "Desktop", 360], ["open", "Desktop with collapsed sections open", 360]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div>` : ""; }).join("")}</details>` : ""}
+<p class="soft" style="margin-top:28px">“Measured” points were checked by a program in a browser. “Opinion” points were judged by an AI or a person with fixed criteria, and may vary a little. Speed was measured on a simulated phone. Only your visitors can tell you whether the page converts.</p>
+</main><script>
+const $ = s => document.querySelector(s), button = $("#copy"), chosen = () => [...document.querySelectorAll(".change")].filter(c => c.querySelector("input").checked);
+const label = () => { const n = chosen().length; button.disabled = !n; button.textContent = !n ? "Tick a change to copy it" : n === 1 ? "Copy 1 change" : \`Copy the \${n} changes\`; };
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {}
   const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.append(a); a.select();
   let ok = false; try { ok = document.execCommand("copy"); } catch {} a.remove(); return ok;
 }
-function reveal() { const e = document.getElementById(decodeURIComponent(location.hash.slice(1))), d = e?.closest("details"); if (d && !d.open) { d.open = true; e.scrollIntoView(); } }
-addEventListener("hashchange", reveal); reveal();
-document.addEventListener("click", async e => {
-  const b = e.target.closest(".copy"); if (!b) return;
-  const p = document.getElementById(b.dataset.from), label = b.dataset.label ??= b.textContent, ok = await copyText(p.textContent); b.focus();
-  if (!ok) { p.hidden = false; const d = p.closest("details"); if (d) d.open = true; getSelection().selectAllChildren(p); }
-  b.textContent = ok ? "Copied" : "Select and copy"; notice.textContent = b.textContent;
-  clearTimeout(b.timer); b.timer = setTimeout(() => { b.textContent = label; notice.textContent = ""; }, 2500);
-});
+function reveal() { const e = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (!e) return; for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; e.scrollIntoView(); }
+addEventListener("hashchange", reveal); if (location.hash) reveal();
+if (button) {
+  for (const i of document.querySelectorAll(".change>input")) { i.addEventListener("change", label); } label();
+  button.addEventListener("click", async () => {
+    const list = chosen(), t = $("#intro").textContent + "\\n\\n" + list.map((c, i) => \`\${i + 1}. \${c.querySelector("pre").textContent}\`).join("\\n\\n"), ok = await copyText(t); button.focus();
+    if (!ok) { const p = $("#by-hand"); p.textContent = t; p.hidden = false; getSelection().selectAllChildren(p); }
+    button.textContent = ok ? "Copied" : "Select and copy the text below"; $("#notice").textContent = ok ? "Now paste it into your AI. When it finishes, run the review again to compare." : "Your browser did not allow copying.";
+    clearTimeout(button.timer); button.timer = setTimeout(label, 2500);
+  });
+}
 </script></body></html>`;
 }

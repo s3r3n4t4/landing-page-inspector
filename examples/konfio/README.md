@@ -1,6 +1,6 @@
 # Konfío
 
-https://konfio.mx/, December 26, 2026 at 5:49 AM. Out of 52 points, 39 pass, 7 can improve, 6 fail and 0 do not apply.
+https://konfio.mx/, December 26, 2026 at 7:33 AM. Out of 52 points, 40 pass, 6 can improve, 6 fail and 0 do not apply.
 
 [Back to the results](../README.md)
 
@@ -24,11 +24,11 @@ https://konfio.mx/, December 26, 2026 at 5:49 AM. Out of 52 points, 39 pass, 7 c
 | Mobile | Buttons are easy to tap | Pass | Everything tappable measures 24 px or has space around it. |
 | Mobile | Text is readable without zooming | Can improve | Small text: “Red Amigo DAL, Sociedad Anónim” (12 px); “Boulevard Manuel Ávila Camacho” (12 px). |
 | Mobile | Each field opens the right keyboard | Pass | Every field uses the right type. |
-| Speed | The main content appears quickly | Fail | 5.2 s on a simulated phone with slow 4G (median of 5; between 4.2 s and 6.0 s). The main content is: span: Los gastos de tu negocio. |
+| Speed | The main content appears quickly | Fail | 4.2 s on a simulated phone with slow 4G (median of 5; between 4.0 s and 5.2 s). The main content is: the text “Los gastos de tu negocio”. |
 | Speed | The content does not jump while loading | Pass | CLS of 0.001; 0.1 or less is recommended. |
-| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 3960 ms on load. |
-| Speed | The server answers quickly | Can improve | First response in 1222 ms, from this computer (median of 3; between 225 and 1264 ms). |
-| Speed | The page is light | Fail | 47.7 MB in 212 files, with everything open. The heaviest: kmx\_tickets\_v6.mp4 (17.0 MB). |
+| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 3602 ms on load. |
+| Speed | The server answers quickly | Pass | First response in 265 ms, from this computer and without the address lookup (median of 3; between 203 and 276 ms). The server itself took 225 ms; the rest is the connection. |
+| Speed | The page is light | Fail | 34.9 MB in 211 files, with everything open. The heaviest: kmx\_tickets\_v6.mp4 (17.0 MB). |
 | Speed | Images are the right size | Can improve | Larger than needed: app-isometric.317-xzul8ivk4.png (3000 px shown at 800, 387 KB). |
 | Speed | It uses compression and caching | Pass | Compressed (br); 51 of 62 static files cached for a week or more. |
 | Speed | Few files delay the first render | Pass | 2 files delay the first render. |
@@ -51,10 +51,10 @@ https://konfio.mx/, December 26, 2026 at 5:49 AM. Out of 52 points, 39 pass, 7 c
 | Accessibility | It holds up with large text | Pass | With text at double size on mobile, nothing overflows. |
 | Accessibility | It respects people who ask for less motion | Fail | There is still movement on the first screen. |
 | Technical and security | It uses a secure connection | Pass | Secure connection, and http leads to https. |
-| Technical and security | No images or files are broken | Pass | 27 images and 212 files load correctly, including those in 0 collapsed sections. |
-| Technical and security | Links work | Pass | 33 of 35 links checked work. 2 could not be confirmed (www.perplexity.ai; app.konfio.mx): open them by hand. |
+| Technical and security | No images or files are broken | Pass | 27 images and 211 files load correctly, including those in 0 collapsed sections. |
+| Technical and security | Links work | Pass | 33 of 35 links checked work. 2 could not be confirmed (www.perplexity.ai; app.konfio.mx): open them in your own browser. |
 | Technical and security | No code errors on load | Pass | No errors in the console. |
 | Technical and security | No keys or private files are exposed | Pass | No keys were found in the code. Private files were not checked: use --mine if the site is yours. |
 | Technical and security | It has basic browser protections | Fail | Missing: X-Content-Type-Options, Referrer-Policy, Content-Security-Policy. |
 | Analytics | Visits are measured | Pass | Measured with: static.cloudflareinsights.com, www.googletagmanager.com, www.google.com, www.google-analytics.com. |
-| Legal and privacy | It has a privacy notice if it collects data | Pass | There is a link to the privacy notice. Cookies on arrival: utm\_medium; session-id; \_ga; \_ga\_SVN0BRWW20; and 13 more. |
+| Legal and privacy | It has a privacy notice if it collects data | Pass | There is a link to the privacy notice. Cookies on arrival: session-id; utm\_campaign; \_\_cf\_bm; cf\_clearance; and 13 more. |

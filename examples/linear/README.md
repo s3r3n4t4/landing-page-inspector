@@ -1,6 +1,6 @@
 # Linear
 
-https://linear.app/, December 26, 2026 at 5:52 AM. Out of 52 points, 36 pass, 5 can improve, 8 fail and 3 do not apply.
+https://linear.app/, December 26, 2026 at 7:36 AM. Out of 52 points, 36 pass, 5 can improve, 8 fail and 3 do not apply.
 
 [Back to the results](../README.md)
 
@@ -24,13 +24,13 @@ https://linear.app/, December 26, 2026 at 5:52 AM. Out of 52 points, 36 pass, 5 
 | Mobile | Buttons are easy to tap | Can improve | Hard to tap: DPA (25×16 px); AUP (26×16 px). |
 | Mobile | Text is readable without zooming | Fail | 20% of the text is smaller than 12 px. |
 | Mobile | Each field opens the right keyboard | Not applicable | There are no fields to type in. |
-| Speed | The main content appears quickly | Fail | 12.0 s on a simulated phone with slow 4G (median of 5; between 10.6 s and 13.2 s). The main content is: an image from linear.app. |
+| Speed | The main content appears quickly | Fail | 10.4 s on a simulated phone with slow 4G (median of 5; between 9.6 s and 12.0 s). The main content is: an image from linear.app. |
 | Speed | The content does not jump while loading | Pass | CLS of 0.002; 0.1 or less is recommended. |
-| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 928 ms on load. |
-| Speed | The server answers quickly | Pass | First response in 66 ms, from this computer (median of 3; between 51 and 72 ms). |
+| Speed | It responds from the first tap | Fail | Code blocked the simulated phone for 994 ms on load. |
+| Speed | The server answers quickly | Pass | First response in 43 ms, from this computer and without the address lookup (median of 3; between 42 and 43 ms). The server itself took 19 ms; the rest is the connection, which depends on the distance. |
 | Speed | The page is light | Fail | 6.7 MB in 644 files, with everything open. The heaviest: an image from linear.app (1.0 MB). |
 | Speed | Images are the right size | Pass | No heavy image is shown much smaller than it is. |
-| Speed | It uses compression and caching | Pass | Compressed (br); 534 of 571 static files cached for a week or more. |
+| Speed | It uses compression and caching | Pass | Compressed (br); 534 of 570 static files cached for a week or more. |
 | Speed | Few files delay the first render | Fail | 51 files delay the first render. |
 | SEO | The title for Google is right | Pass | “Linear – Plan, build, and review software” (41 characters). |
 | SEO | The description invites people in | Pass | 142 characters: “Linear is the product development system for teams and agents. Bring customers, plans, cod…” |

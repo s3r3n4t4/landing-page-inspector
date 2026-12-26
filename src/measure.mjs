@@ -43,7 +43,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.speed = { lcp: median(v.map(x => x.lcp)), cls: Math.max(...v.map(x => x.cls)), blocking: median(v.map(x => x.blocking)), lcpElement: v[0].lcpUrl ? fileName(v[0].lcpUrl) : v[0].lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
 
     d.firstBytes = []; const answers = [];
-    for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); const [first, answer] = await t.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return [n.responseStart, n.responseStart - n.requestStart]; }); d.firstBytes.push(first); answers.push(answer); d.url = await t.evaluate(() => location.href); await t.close(); }
+    for (let i = 0; i < 3; i++) { const t = await nav.newTab({ width: 1440, height: 900, language }); await t.goTo(url); const [first, answer] = await t.evaluate(() => { const n = performance.getEntriesByType("navigation")[0]; return [n.responseStart - (n.domainLookupEnd - n.domainLookupStart), n.responseStart - n.requestStart]; }); d.firstBytes.push(first); answers.push(answer); d.url = await t.evaluate(() => location.href); await t.close(); }
     d.ttfb = median(d.firstBytes); d.answer = median(answers);
 
     // From here on time is no longer measured, so the parts run at the same time.
@@ -90,6 +90,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     await t.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync("*,*::before,*::after{transition:none!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
     d.focus = [];
     for (let i = 0; i < 25; i++) { for (const type of ["rawKeyDown", "keyUp"]) await t.cdp("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); const f = await t.evaluate(P.focus); if (!f) break; d.focus.push(f); }
+    await t.evaluate(() => document.activeElement?.blur()); // otherwise the focus outline shows in the next screenshots
     // Opens collapsed parts so hidden images load. It only presses buttons that declare they open something.
     d.opened = await t.evaluate(async () => { let n = 0; document.querySelectorAll("details:not([open])").forEach(x => { x.open = true; n++; }); for (const b of [...document.querySelectorAll("main button[aria-expanded=false],section button[aria-expanded=false]")].slice(0, 40)) { b.click(); n++; await new Promise(r => setTimeout(r, 60)); } document.querySelectorAll("img").forEach(i => { i.loading = "eager"; }); return n; });
     await wait(400); await t.evaluate(P.scrollThrough);

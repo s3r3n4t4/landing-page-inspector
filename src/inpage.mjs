@@ -3,16 +3,17 @@
 export const OBSERVE = `(() => {
   const o = window.__lpi = { lcp: 0, lcpElement: "", lcpUrl: "", cls: 0, longTasks: [] };
   const watch = (type, f) => { try { new PerformanceObserver(l => l.getEntries().forEach(f)).observe({ type, buffered: true }); } catch {} };
-  watch("largest-contentful-paint", e => { o.lcp = e.startTime; o.lcpUrl = e.url; const n = e.element; o.lcpElement = n ? n.tagName.toLowerCase() + (e.url ? " " + e.url.split("/").pop().slice(0, 60) : ": " + (n.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 60)) : e.url; });
+  watch("largest-contentful-paint", e => { o.lcp = e.startTime; o.lcpUrl = e.url; const n = e.element; o.lcpElement = n ? n.tagName.toLowerCase() + " " + e.url.split("/").pop().slice(0, 60) : e.url; if (n && !e.url) { const t = (n.textContent || "").trim().replace(/\\s+/g, " "); o.lcpElement = "the text “" + (t.length > 60 ? t.slice(0, 60).replace(/ [^ ]*$/, "") + "…" : t) + "”"; } });
   let v = 0, start = 0, last = 0;
   watch("layout-shift", e => { if (e.hadRecentInput) return; if (e.startTime - last > 1000 || e.startTime - start > 5000) { v = 0; start = e.startTime; } last = e.startTime; v += e.value; o.cls = Math.max(o.cls, v); });
   watch("longtask", e => o.longTasks.push([e.startTime, e.duration]));
 })()`;
 
+// Looking up the address depends on whoever measures, not on the site, so it is taken off.
 export function speed() {
   const n = performance.getEntriesByType("navigation")[0], fcp = performance.getEntriesByName("first-contentful-paint")[0]?.startTime || 0, o = window.__lpi;
   const blocking = o.longTasks.filter(([t, d]) => t + d > fcp).reduce((s, [, d]) => s + Math.max(0, d - 50), 0);
-  return { lcp: o.lcp, lcpElement: o.lcpElement, lcpUrl: o.lcpUrl, cls: o.cls, blocking, fcp, ttfb: n.responseStart - n.requestStart, renderBlocking: performance.getEntriesByType("resource").filter(r => r.renderBlockingStatus === "blocking").map(r => r.name) };
+  return { lcp: Math.max(0, o.lcp - (n.domainLookupEnd - n.domainLookupStart)), lcpElement: o.lcpElement, lcpUrl: o.lcpUrl, cls: o.cls, blocking, fcp, ttfb: n.responseStart - n.requestStart, renderBlocking: performance.getEntriesByType("resource").filter(r => r.renderBlockingStatus === "blocking").map(r => r.name) };
 }
 
 export async function scrollThrough() { // goes down the page so deferred content loads and animations appear

@@ -1,15 +1,16 @@
 # Landing Page Inspector
 
-Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one report with every fix ready to copy. It is a Claude Code skill, and it also runs from the terminal.
+Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a Claude Code skill, and it also runs from the terminal.
 
-![A finished review of basecamp.com: the verdict, the first screens and what a visitor would do](examples/report.jpg)
+![A finished review of basecamp.com: the verdict, what this visitor would do and the first change, with its before and after](examples/report.jpg)
 
-*Sample review of basecamp.com. The visitor and the judged points are an AI's opinion. Basecamp did not take part.*
+*Sample review of basecamp.com. It was asked for as the owner of a 12-person agency who wants to know what it costs. The judged points and the prediction are an AI's opinion. Basecamp did not take part.*
 
 - **52 measured points**, checked in a real browser: mobile, speed, SEO, what robots and AI can read, accessibility, links and security.
 - **28 judged points**, evaluated by an AI that follows written criteria and quotes the page: offer, copy, attention, design and trust.
-- **One visitor.** Say who visits and what they want, and the review is made through their eyes. If you do not know, the skill proposes the most likely person and predicts what they would do: act, look around or leave.
-- **One HTML report** you can send to anyone: all 80 points with their evidence, the screenshots, and every fix ready to copy.
+- **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
+- **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
+- **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. The scores, all 80 points, the evidence and the screenshots are folded below.
 
 See the [results on real pages](examples/README.md).
 
@@ -25,30 +26,25 @@ The same command works in PowerShell, macOS and Linux. Then open Claude Code and
 
 > Review my landing page https://example.com
 
-You can add who visits and what they want:
+That gives you a general review. To review it for someone in particular, say who visits, what they want, or both:
 
 > Review https://example.com as the owner of a small bakery who wants to know the price
 
-If you leave out one or both, Claude asks once and, if you skip it, proposes them.
-
 To update it, run `git -C "$HOME/.claude/skills/landing-page-inspector" pull`.
 
-## What you can copy from the report
+## How to use the report
 
-| Text | What it is for |
-| --- | --- |
-| Full plan | Paste it into Claude Code, Cursor or another AI and fix everything in order |
-| Task list | Move the fixes to Notion, GitHub or your task manager |
-| Summary | Send the result by email or message |
-| Proposed texts | Replace headlines, buttons or descriptions |
-| Sample code | Solve technical points: SEO, accessibility, speed and security |
-| Instruction for one point or one group | Fix only one part |
+1. Read the changes. There are seven or fewer, and the first one matters most.
+2. Untick the ones you do not want.
+3. Press the only button. It copies the ticked changes, with their final texts and sample code.
+4. Paste them into Claude Code, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.
+5. Run the review again with `--before` to compare the scores.
 
-Proposed texts appear once an AI has completed the judged points. You fill in whatever is in brackets.
+You can also copy a single text by hand: open the new texts of a change, and one click selects one whole.
 
 ## Use it without AI
 
-From the project folder, this runs the 52 measurements and leaves the visitor and the judged points pending:
+From the project folder, this runs the 52 measurements and leaves the judged points pending. The changes are grouped by topic, without proposed texts:
 
 ```
 node inspect.mjs https://example.com
@@ -58,8 +54,8 @@ node inspect.mjs https://example.com
 | --- | --- |
 | `--out <folder>` | Chooses where to save the report. By default, `reports/` |
 | `--mine` | Also looks for open private files. Use it only on sites you own |
-| `--visitor "text"` | Says who visits the page |
-| `--goal "text"` | Says what that person wants to do there |
+| `--visitor "text"` | Says who visits the page. Without it, the review is general |
+| `--goal "text"` | Says what people want to do there. Without it, the review is general |
 | `--cta "text"` | Says which one is the main button |
 | `--lang es` | Visits the page as someone who reads that language |
 | `--report <folder>` | Builds the report again after you edit `judgments.json` |
@@ -80,11 +76,12 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 - Attention and what the visitor would do are predictions, not a study with people. The prediction does not change any score.
 - The program can be wrong. Check each failure by hand before you trust it; you can correct it in `judgments.json`.
 - It does not open pages behind a login or submit forms.
+- The “after” images are previews. The real result depends on how the page is built.
 - It finds problems. It does not guarantee sales or Google rankings.
 
 ## Privacy
 
-The program runs on your computer and has no account or server of its own. It opens the page you give it, checks up to 60 of its links and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points and follow the visitor.
+The program runs on your computer and has no account or server of its own. It opens the page you give it, checks up to 60 of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
 
 ## Tests
 
