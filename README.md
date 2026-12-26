@@ -1,68 +1,86 @@
 # Landing Page Inspector
 
-Revisa una landing page en 80 puntos, le pone nota a cada grupo y explica cómo arreglar lo que falla.
+A Claude Code skill that reviews a landing page on 80 points, scores each group and explains how to fix what fails.
 
-![Informe de una revisión](ejemplos/informe.jpg)
+![A finished review](examples/report.jpg)
 
-- **52 puntos medidos** en un navegador real: celular, velocidad, SEO, lectura por robots e IA, accesibilidad, enlaces y seguridad.
-- **28 puntos de criterio** que evalúa una IA con reglas escritas y citando la página: oferta, textos, atención, diseño y confianza.
-- **Un entregable en HTML**, en un solo archivo que puedes enviar: los 80 puntos con su evidencia, las capturas y todo lo que se puede arreglar listo para copiar.
+- **52 measured points**, checked in a real browser: mobile, speed, SEO, what robots and AI can read, accessibility, links and security.
+- **28 judged points**, evaluated by an AI that follows written criteria and quotes the page: offer, copy, attention, design and trust.
+- **One HTML report** you can send to anyone: all 80 points with their evidence, the screenshots, and every fix ready to copy.
 
-## Qué puedes copiar del informe
+See the [results on real pages](examples/README.md).
 
-| Texto | Para qué sirve |
-| --- | --- |
-| Plan completo | Pegarlo en Claude Code, Cursor u otra IA y corregir todo en orden |
-| Lista de tareas | Llevar los arreglos a Notion, GitHub o tu gestor |
-| Resumen | Enviar el resultado por correo o mensaje |
-| Textos propuestos | Reemplazar títulos, botones o descripciones |
-| Código de ejemplo | Resolver lo técnico: SEO, accesibilidad, velocidad y seguridad |
-| Instrucción por punto o por grupo | Corregir solo una parte |
+## Install
 
-Los textos propuestos aparecen cuando una IA completa los puntos de criterio. Lo que está entre corchetes lo llenas tú.
-
-Mira los [resultados con páginas reales](ejemplos/README.md).
-
-## Usarlo
-
-Necesitas Node 22 o más nuevo y Chrome, Edge o Chromium. No instala dependencias.
-
-**Como skill de Claude Code:** copia esta carpeta en `~/.claude/skills/landing-page-inspector` y pide «revisa mi landing https://ejemplo.com».
-
-**Solo las mediciones, sin IA:**
+You need [Node](https://nodejs.org) 22 or newer and Chrome, Edge or Chromium. There are no dependencies to install.
 
 ```
-node revisar.mjs https://ejemplo.com
+git clone https://github.com/s3r3n4t4/landing-page-inspector.git "$HOME/.claude/skills/landing-page-inspector"
 ```
 
-| Opción | Para qué sirve |
+The same command works in PowerShell, macOS and Linux. Then open Claude Code and ask:
+
+> Review my landing page https://example.com
+
+To update it, run `git -C "$HOME/.claude/skills/landing-page-inspector" pull`.
+
+## What you can copy from the report
+
+| Text | What it is for |
 | --- | --- |
-| `--es-mio` | Busca también archivos privados abiertos. Úsala solo en sitios tuyos |
-| `--cta "texto"` | Indica cuál es el botón principal |
-| `--idioma en` | Revisa como visitante en ese idioma |
-| `--antes <carpeta>` | Compara con una revisión anterior |
-| `--rapido` | Mide la velocidad una sola vez; sirve para probar |
+| Full plan | Paste it into Claude Code, Cursor or another AI and fix everything in order |
+| Task list | Move the fixes to Notion, GitHub or your task manager |
+| Summary | Send the result by email or message |
+| Proposed texts | Replace headlines, buttons or descriptions |
+| Sample code | Solve technical points: SEO, accessibility, speed and security |
+| Instruction for one point or one group | Fix only one part |
 
-## Cómo se califica
+Proposed texts appear once an AI has completed the judged points. You fill in whatever is in brackets.
 
-Cada punto pesa de 1 a 5. Pasar suma todo, mejorable suma la mitad y fallar no suma. Lo que no aplica no resta. Una falla grave, como una clave expuesta o una imagen rota, deja el grupo en 40 como máximo y el veredicto en «No publicar todavía».
+## Use it without AI
 
-Los puntos, pesos y criterios están en [`src/puntos.mjs`](src/puntos.mjs).
+From the project folder, this runs the 52 measurements and leaves the judged points pending:
 
-## Límites
+```
+node inspect.mjs https://example.com
+```
 
-- La velocidad se mide en un teléfono simulado y varía entre corridas. No reemplaza los datos de visitas reales.
-- La atención es una estimación, no un estudio con personas.
-- El programa puede equivocarse. Revisa a mano cada falla antes de darla por cierta; se puede corregir en `juicio.json`.
-- No abre páginas que piden iniciar sesión ni envía formularios.
-- Encuentra problemas; no garantiza ventas ni posiciones en Google.
+| Option | What it does |
+| --- | --- |
+| `--out <folder>` | Chooses where to save the report. By default, `reports/` |
+| `--mine` | Also looks for open private files. Use it only on sites you own |
+| `--cta "text"` | Says which one is the main button |
+| `--lang es` | Visits the page as someone who reads that language |
+| `--report <folder>` | Builds the report again after you edit `judgments.json` |
+| `--before <folder>` | Compares with an earlier review |
+| `--quick` | Measures speed only once. Good for testing, not for scoring |
 
-## Pruebas
+The report is in English. The page can be in any language; generic links and form fields are recognized in English and Spanish.
+
+## How it scores
+
+Each point weighs from 1 to 5. A pass counts in full, "can improve" counts half and a fail counts nothing. Points that do not apply are left out. A critical failure, such as an exposed key or a broken image, caps its group at 40 and sets the verdict to "Do not publish yet".
+
+The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
+
+## Limits
+
+- Speed is measured on a simulated phone and changes between runs. It does not replace data from real visits.
+- Attention is an estimate, not a study with people.
+- The program can be wrong. Check each failure by hand before you trust it; you can correct it in `judgments.json`.
+- It does not open pages behind a login or submit forms.
+- It finds problems. It does not guarantee sales or Google rankings.
+
+## Privacy
+
+The program runs on your computer and has no account or server of its own. It opens the page you give it, checks up to 60 of its links and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
+
+## Tests
 
 ```
 npm test
 ```
 
-## Licencia
+## License
 
-MIT
+[MIT](LICENSE). Made by [Camilo Salazar Paris](https://salazarparis.com).

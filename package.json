@@ -1,11 +1,14 @@
 {
   "name": "landing-page-inspector",
   "version": "0.1.0",
-  "description": "Revisa una landing page en 80 puntos: oferta, textos, atención, diseño, conversión, celular, velocidad, SEO, robots e IA, accesibilidad, seguridad y más.",
+  "description": "Reviews a landing page on 80 points: offer, copy, attention, design, conversion, mobile, speed, SEO, robots and AI, accessibility, security and more.",
   "type": "module",
-  "bin": { "landing-page-inspector": "revisar.mjs" },
+  "bin": { "landing-page-inspector": "inspect.mjs" },
   "engines": { "node": ">=22" },
   "scripts": { "test": "node --test \"test/*.test.mjs\"" },
   "keywords": ["landing-page", "review", "seo", "accessibility", "performance", "copywriting", "claude-skill"],
+  "author": "Camilo Salazar Paris (https://salazarparis.com)",
+  "repository": { "type": "git", "url": "git+https://github.com/s3r3n4t4/landing-page-inspector.git" },
+  "homepage": "https://github.com/s3r3n4t4/landing-page-inspector#readme",
   "license": "MIT"
 }
