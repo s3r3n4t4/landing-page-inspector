@@ -1,12 +1,13 @@
 # Landing Page Inspector
 
-[![Release](https://img.shields.io/github/v/release/s3r3n4t4/landing-page-inspector?style=for-the-badge&logo=github&label=release&color=2448ff)](https://github.com/s3r3n4t4/landing-page-inspector/releases/latest)
-[![80 review points](https://img.shields.io/badge/review-80%20points-0078D4?style=for-the-badge)](examples/README.md)
-[![MIT license](https://img.shields.io/badge/license-MIT-3DA639?style=for-the-badge)](LICENSE)
+<!-- On each release, change the number in badges/release.svg -->
+[![Release](badges/release.svg)](https://github.com/s3r3n4t4/landing-page-inspector/releases/latest)
+[![80 review points](badges/review.svg)](examples/README.md)
+[![MIT license](badges/license.svg)](LICENSE)
 
-[![Works with Claude Code and Codex](https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex-D97757)](#install)
-[![Node 22 or later](https://img.shields.io/badge/Node-22%2B-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/en/download)
-[![No dependencies](https://img.shields.io/badge/dependencies-none-6E5494)](package.json)
+[![Works with Claude Code and Codex](badges/works-with.svg)](#install)
+[![Node 22 or later](badges/node.svg)](https://nodejs.org/en/download)
+[![No dependencies](badges/dependencies.svg)](package.json)
 
 Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a skill for Claude Code and for ChatGPT / Codex, and it also runs from the terminal.
 
