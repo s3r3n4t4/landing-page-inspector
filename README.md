@@ -77,8 +77,9 @@ Those messages give you a general review. To review the page for someone in part
 1. Read the changes. There are seven or fewer, each one is a single task, and the first one matters most. Under each title you see its impact, how long it takes and who can do it. Minor fixes are together at the end.
 2. Untick the ones you do not want.
 3. Press the only button. It copies the ticked changes, with their final texts and sample code.
-4. Paste them into Claude Code, Codex, Cursor or another AI that can edit your page. It will ask you for whatever is in brackets.
-5. Run the review again with `--before` to compare the scores.
+4. Paste them into Claude Code, Codex, Cursor or another AI that can edit your page. The copied text names the exact files and elements of each measured problem, and the AI will ask you for whatever is in brackets.
+5. If you asked for the review from the project of your page, you do not need to copy anything: say “apply 1, 2 and 5”. It changes only those, and does not publish anything.
+6. Run the review again with `--before` to compare the scores.
 
 You can also copy a single text by hand: press “See the new texts” in a change, and one click selects one whole.
 
@@ -99,6 +100,7 @@ node inspect.mjs https://example.com
 | `--cta "text"` | Says which one is the main button |
 | `--lang es` | Visits the page as someone who reads that language |
 | `--report <folder>` | Builds the report again after you edit `judgments.json` |
+| `--changes 1,2,5` | With `--report`, prints only those changes, ready to apply. `all` prints every one |
 | `--before <folder>` | Compares with an earlier review |
 | `--quick` | Measures speed only once. Good for testing, not for scoring |
 

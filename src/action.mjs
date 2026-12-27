@@ -22,7 +22,7 @@ export function mainAction(desktop, mobile, requested = "") {
   const wanted = plain(requested), order = actions.map(a => [total(a), a]).filter(([t, a]) => t > 0 || (wanted && a.mobile.length + a.desktop.length)).sort((x, y) => y[0] - x[0]);
   const chosen = wanted ? order.find(([, a]) => [...a.texts].some(t => t.includes(wanted))) : order[0];
   if (!chosen) return requested ? { missing: requested } : null;
-  const view = k => { const own = [...chosen[1][k]].sort((a, b) => a.y - b.y), r = screens[k], seen = own.filter(b => visible(b, r)).sort((a, b) => weight(b, r) - weight(a, r))[0]; return own.length ? { t: (seen || own[0]).t, to: (seen || own[0]).href, visible: !!seen, screens: own[0].y / r.H } : null; };
+  const view = k => { const own = [...chosen[1][k]].sort((a, b) => a.y - b.y), r = screens[k], seen = own.filter(b => visible(b, r)).sort((a, b) => weight(b, r) - weight(a, r))[0]; return own.length ? { t: (seen || own[0]).t, to: (seen || own[0]).href, at: (seen || own[0]).at, visible: !!seen, screens: own[0].y / r.H } : null; };
   const rival = order.find(x => x !== chosen);
   return { desktop: view("desktop"), mobile: view("mobile"), rival: !wanted && rival && rival[0] > chosen[0] * .8 ? (rival[1].desktop[0] || rival[1].mobile[0]).t : "" };
 }

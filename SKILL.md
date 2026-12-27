@@ -75,6 +75,7 @@ This is what the person will read and use. They should not have to choose, compa
 - `why`: one sentence about what people lose today.
 - `how`: what to do, in one to three short sentences. Name the exact place, file or element.
 - `points`: the ids this change solves. Every measured or judged point that did not pass goes in exactly one change or in `small`.
+- `files`: only if the code of the page is in the project you are working in. Where this change is made, as `["src/pages/index.astro:42"]`: search for the text it changes, or for the names under "Exactly where", and open the file to be sure. It goes in the copied text, not in the report. Leave it out if you did not find it.
 - `texts`: the final wording, when the change needs it. **One text for each place in the whole report**: never two versions, and never the same place in two changes. `after` holds only the text, with no quotation marks or explanations. Leave `before` empty if the text is new; if it is a long paragraph, its first sentence is enough. What only the owner knows goes in brackets, in the language of the text, and the report lists it as "You fill in". The brackets may show in the after: they are what is still missing.
 - `preview`: how to show the change in a before and after. The program opens the page, marks the place, applies the edits in its own browser and captures both. It never touches the site.
   - If a text has `before`, copied exactly from the page, you do not need `preview`: the program finds it and replaces it. The title and the description are shown as a Google result.
@@ -106,4 +107,23 @@ Add `--before <earlier folder>` to show the previous scores next to the new ones
 
 The deliverable is `report.html`: a single file with the screenshots inside, which opens offline and can be sent to anyone. It shows what already works, a map of the page with the place of each change, the changes in order with their impact and time, a before and after of the ones that can be seen, and one button that copies the ones left ticked, with their texts and code. The scores, the 80 points and the screenshots are folded below.
 
-Reply in the person's language with the location of the report, the verdict, the titles of the first three changes and, if there is a visitor, what they would do. Then offer to make the changes, if you can edit the page. If the review was general, say so in one line and mention that they can ask for one with a visitor and a goal. Present what a visitor would do as a prediction, not as a fact. Do not repeat the rest in the chat. Say which findings were measured and which are opinion. Do not promise sales or Google rankings. Do not change the page until the person asks.
+Reply in the person's language with the location of the report, the verdict, the titles of the first three changes and, if there is a visitor, what they would do. If the code of the page is in the project, offer to make the changes and say that they can choose, as in "apply 1, 2 and 5". If the review was general, say so in one line and mention that they can ask for one with a visitor and a goal. Present what a visitor would do as a prediction, not as a fact. Do not repeat the rest in the chat. Say which findings were measured and which are opinion. Do not promise sales or Google rankings. Do not change the page until the person asks.
+
+## 8. Apply the changes, only if they ask
+
+They may say "apply 1, 2 and 5", or all of them. The numbers are those of the report.
+
+```
+node "<skill>/inspect.mjs" --report <folder> --changes 1,2,5
+```
+
+It prints those changes with their final texts, the exact files and elements, and the code.
+
+1. **Make sure this is the page.** The main headline of `page-text.md` has to be in the code. If it is not, say so and stop: it may be another project, or the text may live in an outside editor such as Webflow or WordPress.
+2. **Look at what is already changed** (`git status`, if there is git). Do not touch or undo work that is not yours; if it is in the same files, ask first.
+3. **Ask once for what is in brackets**, all together, before you start. If they do not know one yet, leave that text as it is today and say so. Never publish a bracket.
+4. **Change the source**, one change at a time and in order. What is under "Exactly where" is what the browser sees: find what produces it. Do not edit generated or minified files, and use the styles and components the project already has. If the same component is used on other pages, the change shows there too: tell them, and wait for their answer only if it would look wrong there.
+5. **Do only what was chosen.** Leave what is in `keep` as it is. If a change turns out to be wrong or impossible, do not force it: explain why. If you see another problem on the way, mention it in one line and do not fix it.
+6. **Check it**: open the page at 390 and 1440 px, or run the project's own build and tests, and look at each place you changed. If the build also picks up unfinished work that is not yours, tell them before they publish it.
+
+Then say, for each number, what changed and in which file, and what is left for them. Do not commit, publish or deploy unless they ask.

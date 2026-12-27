@@ -32,6 +32,11 @@ export function read() {
   const clean = s => (s || "").replace(/\s+/g, " ").trim();
   const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!e.checkVisibility || e.checkVisibility({ visibilityProperty: true, opacityProperty: true })); };
   const name = e => clean(e.getAttribute("aria-label") || e.innerText || e.querySelector("img[alt]")?.alt || e.title || e.value);
+  // Where an element is, in words that can be looked for in the code: its id or classes, and those of what holds it. Names made by a tool are left out.
+  const at = window.__lpiAt = e => {
+    const own = n => { const id = n.getAttribute("id"); if (id && !/\d{3,}|[:«»]|^(radix|headlessui|react-aria)/.test(id)) return "#" + CSS.escape(id); return n.tagName.toLowerCase() + [...n.classList].filter(c => /^[a-z][\w-]*$/i.test(c) && !/^(css|sc|jsx|svelte|astro)-/.test(c)).slice(0, 3).map(c => "." + c).join(""); };
+    const path = [own(e)]; for (let n = e.parentElement; n && n !== document.body && path.length < 3 && path[0][0] !== "#"; n = n.parentElement) if (n.id || n.classList.length || /^(HEADER|MAIN|FOOTER|SECTION|NAV|ASIDE|FORM)$/.test(n.tagName)) path.unshift(own(n)); return path.join(" ");
+  };
   // The browser converts any format (oklch, lab, color()…) when it paints it on one pixel.
   const pixel = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true }), colors = new Map();
   const rgb = c => { if (!colors.has(c)) { const m = /^rgba?\(/.test(c) && c.match(/[\d.]+/g); if (m) { const [r, g, b, a = 1] = m.map(Number); colors.set(c, [r, g, b, a]); } else { pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = c; pixel.fillRect(0, 0, 1, 1); const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data; colors.set(c, [r, g, b, a / 255]); } } return colors.get(c); };
@@ -63,7 +68,7 @@ export function read() {
     if (!t || s.clipPath !== "none" || r.width < 2) continue;
     const color = rgb(s.color), px = parseFloat(s.fontSize), large = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
     pending.push([e, walker.currentNode, color]);
-    texts.push({ t: t.slice(0, 90), n: t.length, px, family: s.fontFamily.split(",")[0].replace(/["']/g, ""), y: r.top + scrollY, link: !!e.closest("a,button"), disabled: !!e.closest("[disabled],[aria-disabled=true]"), contrast: null, minimum: large ? 3 : 4.5 });
+    texts.push({ at: at(e), color: s.color, t: t.slice(0, 90), n: t.length, px, family: s.fontFamily.split(",")[0].replace(/["']/g, ""), y: r.top + scrollY, link: !!e.closest("a,button"), disabled: !!e.closest("[disabled],[aria-disabled=true]"), contrast: null, minimum: large ? 3 : 4.5 });
   }
   const h1 = [...document.querySelectorAll("h1")].filter(visible);
   const h1Px = h1[0] ? Math.max(...[h1[0], ...h1[0].querySelectorAll("*")].map(e => parseFloat(getComputedStyle(e).fontSize))) : 0;
@@ -76,36 +81,39 @@ export function read() {
     const s = getComputedStyle(e), r = e.getBoundingClientRect(), c = rgb(s.backgroundColor), t = name(e);
     const layer = [...e.querySelectorAll("*")].some(k => { const q = k.getBoundingClientRect(), z = getComputedStyle(k); return q.width * q.height > r.width * r.height * .7 && (z.backgroundImage !== "none" || rgb(z.backgroundColor)[3] > .5); });
     const solid = c[3] > .5 || layer, border = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none";
-    return { t: t.slice(0, 80), href: e.getAttribute("href") || "", x: r.left, y: r.top + scrollY, w: r.width, h: r.height, solid: solid || s.backgroundImage !== "none", border, inNav: !!e.closest("header,nav,dialog,[role=navigation]"), status: e.hasAttribute("aria-pressed"), fixed: fixed(e), emphasis: (() => { const f = ownBackground(e.parentElement); return c && c[3] > .5 && f ? contrast(blend(c, f), f) : 1; })() };
+    return { at: at(e), t: t.slice(0, 80), href: e.getAttribute("href") || "", x: r.left, y: r.top + scrollY, w: r.width, h: r.height, solid: solid || s.backgroundImage !== "none", border, inNav: !!e.closest("header,nav,dialog,[role=navigation]"), status: e.hasAttribute("aria-pressed"), fixed: fixed(e), emphasis: (() => { const f = ownBackground(e.parentElement); return c && c[3] > .5 && f ? contrast(blend(c, f), f) : 1; })() };
   }).filter(b => b.t && b.h >= 28 && (b.solid || b.border) && !b.status);
 
   // hard-to-tap elements: under 24 px with another one nearby (WCAG 2.2, 2.5.8); links inside a sentence are excluded
   const boxes = interactive.filter(e => !e.closest("dialog:not([open]),[inert],[aria-hidden=true]")).map(e => ({ e, r: e.getBoundingClientRect() }));
   const inSentence = e => { const p = e.parentElement; return e.tagName === "A" && getComputedStyle(e).display === "inline" && clean(p.innerText).length > clean(e.innerText).length + 12; };
-  const smallTargets = boxes.filter(({ e, r }) => (r.width < 24 || r.height < 24) && !inSentence(e) && boxes.some(({ e: o, r: q }) => o !== e && !o.contains(e) && !e.contains(o) && Math.hypot((r.left + r.right - q.left - q.right) / 2, (r.top + r.bottom - q.top - q.bottom) / 2) < 24)).map(({ e, r }) => `${name(e).slice(0, 40) || "a dot or icon without text"} (${Math.round(r.width)}×${Math.round(r.height)} px)`);
+  const small = boxes.filter(({ e, r }) => (r.width < 24 || r.height < 24) && !inSentence(e) && boxes.some(({ e: o, r: q }) => o !== e && !o.contains(e) && !e.contains(o) && Math.hypot((r.left + r.right - q.left - q.right) / 2, (r.top + r.bottom - q.top - q.bottom) / 2) < 24)), smallTargetsAt = small.map(({ e, r }) => ({ at: at(e), t: name(e).slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) })), smallTargets = small.map(({ e, r }) => `${name(e).slice(0, 40) || "a dot or icon without text"} (${Math.round(r.width)}×${Math.round(r.height)} px)`);
 
   const overflow = document.documentElement.scrollWidth - W;
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   pending.slice(0, 700).forEach(([e, node, color], i) => { if (!color || !color[3] || getComputedStyle(e).webkitBackgroundClip === "text") return; const b = background(e, node); if (!b) return; const c = +contrast(blend(color, b), b).toFixed(2); texts[i].contrast = c < 1.3 ? null : c; });
   window.__lpiPending = pending.map(([e, node, color], i) => ({ e, node, color, i })).filter(({ e, color, i }) => texts[i].contrast === null && color?.[3] && getComputedStyle(e).webkitBackgroundClip !== "text");
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet); scrollTo(0, 0);
-  const paragraphs = [...document.querySelectorAll("p,li,dd")].filter(e => visible(e) && !e.querySelector("p,li,ul,div")).map(e => { const s = getComputedStyle(e), t = clean(e.innerText), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3, r = e.getBoundingClientRect(); return { t: t.slice(0, 90), words: t.split(" ").length, perLine: t.length > 120 && !e.closest("footer") ? Math.round(t.length / Math.max(1, Math.round(r.height / lh))) : 0 }; });
-  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea")].map(e => ({ type: e.type, name: e.name || e.id, label: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), auto: e.autocomplete, px: parseFloat(getComputedStyle(e).fontSize), visible: visible(e) && !e.closest("[aria-hidden=true]") && e.getBoundingClientRect().right + scrollX > 0 })); // without the hidden fields that trap bots
+  const paragraphs = [...document.querySelectorAll("p,li,dd")].filter(e => visible(e) && !e.querySelector("p,li,ul,div")).map(e => { const s = getComputedStyle(e), t = clean(e.innerText), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3, r = e.getBoundingClientRect(); return { at: at(e), t: t.slice(0, 90), words: t.split(" ").length, perLine: t.length > 120 && !e.closest("footer") ? Math.round(t.length / Math.max(1, Math.round(r.height / lh))) : 0 }; });
+  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea")].map(e => ({ at: at(e), type: e.type, name: e.name || e.id, label: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), auto: e.autocomplete, px: parseFloat(getComputedStyle(e).fontSize), visible: visible(e) && !e.closest("[aria-hidden=true]") && e.getBoundingClientRect().right + scrollX > 0 })); // without the hidden fields that trap bots
   const meta = n => document.querySelector(`meta[name="${n}" i],meta[property="${n}" i]`)?.content ?? null;
   const nav = [...document.querySelectorAll("header a[href],nav a[href],[role=navigation] a[href]")];
   return {
+    // The innermost ones: what holds them sticks out too, but it is not the cause.
+    overflowingAt: overflow > 1 ? [...document.querySelectorAll("body *")].filter(e => visible(e) && e.getBoundingClientRect().right > W + 1).filter((e, i, all) => !all.some(o => o !== e && e.contains(o))).map(at).filter((x, i, all) => all.indexOf(x) === i) : [],
+    genericLinks: [...document.querySelectorAll("a[href]")].filter(a => /^(haz )?cli[ck]k?( aqu[ií]| here)?$|^(aqu[ií]|here|m[aá]s|more|ver m[aá]s|leer m[aá]s|saber m[aá]s|read more|learn more|link|enlace)$/i.test(name(a))).map(a => `\`${at(a)}\` “${name(a)}” → ${a.getAttribute("href").split("?")[0]}`),
     url: location.href, W, H, height, overflow, overflowing: overflow > 1 ? [...document.querySelectorAll("body *")].filter(e => visible(e) && e.getBoundingClientRect().right > W + 1).map(e => clean(e.innerText).slice(0, 40)).map((t, i, a) => t ? `“${t}”` : "an element without text").filter((t, i, a) => a.indexOf(t) === i).slice(0, 5) : [],
     title: document.title, language: document.documentElement.lang, meta: Object.fromEntries(["description", "viewport", "robots", "og:title", "og:description", "og:image", "og:image:alt", "twitter:card"].map(n => [n, meta(n)])),
     canonical: [...document.querySelectorAll("link[rel=canonical]")].map(l => l.getAttribute("href")), hreflang: [...document.querySelectorAll("link[rel=alternate][hreflang]")].map(l => [l.hreflang, l.href]),
     jsonld: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
     headings: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map(h => [+h.tagName[1], clean(h.textContent).slice(0, 140)]),
     h1Px, largestOther: others.sort((a, b) => b.px - a.px)[0] || null, texts, words: clean(document.body.innerText).split(" ").length, text: document.body.innerText, fullText: (() => { const c = document.body.cloneNode(true); c.querySelectorAll("script,style,noscript,template,svg").forEach(n => n.remove()); return clean([...function* f(n) { for (const k of n.childNodes) k.nodeType === 3 ? yield k.data : yield* f(k); }(c)].join(" ")); })(),
-    firstScreen: texts.filter(x => x.y < H).map(x => x.t).join(" | "), buttons, smallTargets,
+    firstScreen: texts.filter(x => x.y < H).map(x => x.t).join(" | "), buttons, smallTargets, smallTargetsAt,
     paragraphs, fields, forms: document.forms.length,
     brokenAnchors: [...document.querySelectorAll('a[href^="#"]')].filter(a => a.hash.length > 1 && a.hash !== "#top" && !document.getElementById(decodeURIComponent(a.hash.slice(1)))).map(a => `${name(a) || "link"} → ${a.hash}`),
     links: [...new Map([...document.querySelectorAll("a[href]")].map(a => [a.href, name(a) || clean(a.textContent)])).entries()],
     linkTexts: [...document.querySelectorAll("a[href]")].map(name).filter(Boolean),
-    images: [...document.images].map(i => ({ src: i.currentSrc || i.src, alt: i.getAttribute("alt"), hidden: i.closest("[aria-hidden=true]") !== null, visible: visible(i), w: Math.round(i.getBoundingClientRect().width), natural: i.naturalWidth, h: Math.round(i.getBoundingClientRect().height) })),
+    images: [...document.images].map(i => ({ at: at(i), src: i.currentSrc || i.src, alt: i.getAttribute("alt"), hidden: i.closest("[aria-hidden=true]") !== null, visible: visible(i), w: Math.round(i.getBoundingClientRect().width), natural: i.naturalWidth, h: Math.round(i.getBoundingClientRect().height) })),
     navVisible: nav.filter(visible).length, navTotal: nav.length,
   };
 }
@@ -150,7 +158,7 @@ export function focus() { // style of the active element with and without focus:
   const e = document.activeElement; if (!e || e === document.body) return null;
   const style = () => { const s = getComputedStyle(e); return [s.outlineStyle === "none" || !parseFloat(s.outlineWidth) ? "" : s.outline, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationLine, s.color].join("|"); };
   const focused = style(); e.blur(); const blurred = style(); e.focus({ focusVisible: true, preventScroll: true });
-  return { t: (e.getAttribute("aria-label") || e.innerText || e.tagName).trim().slice(0, 40), visible: focused !== blurred };
+  return { at: window.__lpiAt?.(e), t: (e.getAttribute("aria-label") || e.innerText || e.tagName).trim().slice(0, 40), visible: focused !== blurred };
 }
 
 export function animations() {

@@ -40,15 +40,15 @@ async function takeScreenshots(t, dir, name, max) {
 
 export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine = false, runs = 5, dir, log = () => {} }) {
   const screenshots = join(dir, "screenshots"); mkdirSync(screenshots, { recursive: true });
-  const nav = await openBrowser(), d = { screenshots: {}, versions: [], unnamed: [] };
+  const nav = await openBrowser(), d = { screenshots: {}, versions: [], unnamed: [], unnamedAt: [] };
   try {
     log(`Speed on a phone with slow 4G (${runs === 1 ? "once" : runs + " times"})`);
     const v = [];
     for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); const x = await t.evaluate(P.speed); x.lcpBytes = requestsFrom(t.events).find(q => q.url === x.lcpUrl)?.bytes || 0; v.push(x); await t.close(); }
     // The explanation comes from the same visit as the figure, so that its parts add up.
-    const middle = k => [...v].sort((a, b) => a[k] - b[k])[Math.floor(v.length / 2)], l = middle("lcp"), b = middle("blocking"), code = new Map();
-    for (const [u, ms] of b.scripts) { const own = !u || u.split("#")[0] === b.url, name = own ? "code inside the page" : /^https?:/.test(u) ? `${fileName(u)} (${new URL(u).host})` : "code without a file"; code.set(name, (code.get(name) || 0) + ms); }
-    d.speed = { lcp: l.lcp, stages: l.stages, lcpBytes: l.lcpBytes, cls: Math.max(...v.map(x => x.cls)), blocking: b.blocking, blockingRuns: v.map(x => Math.round(x.blocking)), scripts: [...code].map(([name, ms]) => ({ name, ms })).sort((x, y) => y.ms - x.ms), lcpElement: l.lcpUrl ? fileName(l.lcpUrl) : l.lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
+    const middle = k => [...v].sort((a, b) => a[k] - b[k])[Math.floor(v.length / 2)], l = middle("lcp"), b = middle("blocking"), code = new Map(), from = new Map();
+    for (const [u, ms] of b.scripts) { const own = !u || u.split("#")[0] === b.url, name = own ? "code inside the page" : /^https?:/.test(u) ? `${fileName(u)} (${new URL(u).host})` : "code without a file"; code.set(name, (code.get(name) || 0) + ms); if (!own && u) from.set(name, u); }
+    d.speed = { lcp: l.lcp, stages: l.stages, lcpBytes: l.lcpBytes, cls: Math.max(...v.map(x => x.cls)), blocking: b.blocking, blockingRuns: v.map(x => Math.round(x.blocking)), scripts: [...code].map(([name, ms]) => ({ name, ms, url: from.get(name) })).sort((x, y) => y.ms - x.ms), lcpUrl: l.lcpUrl, lcpElement: l.lcpUrl ? fileName(l.lcpUrl) : l.lcpElement, renderBlocking: v[0].renderBlocking, runs: v.map(x => Math.round(x.lcp)) };
 
     d.film = await film().catch(() => []);
 
@@ -81,7 +81,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read); d.mobile.fills = fills; await contrastOverImages(t, d.mobile);
     d.screenshots.mobile = await takeScreenshots(t, screenshots, "mobile", 20);
     await t.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await wait(400);
-    d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
+    d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing, overflowingAt: x.overflowingAt })); await t.close();
   }
   async function contrastOverImages(t, r) {
     await t.evaluate(P.prepareCapture); const empty = await nav.newTab({ width: 400, height: 300, language });
@@ -108,11 +108,11 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   async function unnamed(t) {
     const { nodes } = await t.cdp("Accessibility.getFullAXTree");
     const list = nodes.filter(n => !n.ignored && /^(button|link|textbox|searchbox|combobox|checkbox|radio|switch|slider|spinbutton|listbox)$/.test(n.role?.value) && !n.name?.value?.trim());
-    return Promise.all(list.map(async n => { const a = (await t.cdp("DOM.describeNode", { backendNodeId: n.backendDOMNodeId }).catch(() => null))?.node.attributes || [], v = k => { const i = a.indexOf(k); return i % 2 === 0 ? a[i + 1] : ""; }; return ({ link: "link", button: "button", slider: "slider" }[n.role.value] || "field") + (v("href") ? " to " + v("href").split("?")[0].slice(0, 70) : v("type") === "radio" ? " (radio)" : ""); }));
+    return Promise.all(list.map(async n => { const a = (await t.cdp("DOM.describeNode", { backendNodeId: n.backendDOMNodeId }).catch(() => null))?.node.attributes || [], v = k => { const i = a.indexOf(k); return i % 2 === 0 ? a[i + 1] : ""; }; const c = v("class").split(/\s+/).filter(x => /^[a-z][\w-]*$/i.test(x)).slice(0, 3).map(x => "." + x).join(""), what = { link: "a", button: "button" }[n.role.value] || "input"; d.unnamedAt.push(`\`${v("id") ? "#" + v("id") : what + c}\`${v("href") ? ` → ${v("href").split("?")[0].slice(0, 90)}` : v("name") ? ` (${v("name")})` : ""}`); return ({ link: "link", button: "button", slider: "slider" }[n.role.value] || "field") + (v("href") ? " to " + v("href").split("?")[0].slice(0, 70) : v("type") === "radio" ? " (radio)" : ""); }));
   }
   async function narrow() {
     const t = await nav.newTab({ width: 320, height: 640, mobile: true, language }); await t.goTo(url); await t.evaluate(P.scrollThrough);
-    d.narrow = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing })); await t.close();
+    d.narrow = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing, overflowingAt: x.overflowingAt })); await t.close();
   }
   async function desktop() {
     const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); const fills = await t.evaluate(P.firstScreen); await t.evaluate(P.scrollThrough);
