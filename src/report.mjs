@@ -6,12 +6,13 @@ const NAME = { pass: "Pass", improve: "Can improve", fail: "Fail", na: "Not appl
 
 // The report answers three questions in this order: how is the page, what do I do, and how do you know.
 // It has a single button. Everything that is not needed to act is folded.
-export function report({ url, date, points, dir, before, visitor, summary, keep = [], film = [], map, changes: written, small, previews = [] }) {
+export function report({ url, date, points, dir, before, visitor, look, summary, keep = [], film = [], map, changes: written, small, previews = [] }) {
   const r = score(points), previous = before && score(before.points), { changes } = readChanges(written, r.first, small), many = changes.length !== 1, main = changes.filter(c => !c.small).length;
   const image = f => { const a = join(dir, "screenshots", f); return existsSync(a) ? `data:image/jpeg;base64,${readFileSync(a).toString("base64")}` : ""; };
   const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open|next)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
   // Screenshots named in a piece of evidence link to the image.
   const withShots = t => h(t).replace(/\b(?:desktop|mobile|open|next)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
+  const unsure = t => /^i (cannot|can't) tell\W*$/i.test(t), ended = t => h(/[.?!]$/.test(t) ? t : t + ".");
   const tone = g => g.label.split(" ")[0].toLowerCase(), cover = image("desktop-01.jpg");
   const number = Object.fromEntries(changes.flatMap((c, i) => c.points.map(p => [p.id, i + 1])));
   const source = p => p.corrected ? "Corrected by hand" : p.kind === "measured" ? "Measured" : "Opinion";
@@ -44,7 +45,7 @@ h1{font-size:clamp(30px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0
 p{margin:0 0 10px;overflow-wrap:anywhere}a{color:var(--a)}small,.soft,.why,.was{color:var(--s)}small{font-size:14px}.soft{font-size:15px}
 .top{display:grid;grid-template-columns:1fr 250px;gap:32px;align-items:start}.top img{width:100%;border:1px solid var(--l);border-radius:8px;display:block}.lead{font-size:20px;line-height:1.45}
 .good{color:var(--good)}.fair{color:var(--fair)}.poor{color:var(--poor)}.no{color:var(--s)}
-.visitor{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor ol{padding-left:22px}.visitor li{margin:0 0 10px}.visitor li b{display:block;font-weight:600}
+.look{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor ol{padding-left:22px}.visitor li{margin:0 0 10px}.visitor li b{display:block;font-weight:600}
 .changes{list-style:none;margin:20px 0 0;padding:0}.change{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 16px;padding:26px 0;border-top:1px solid var(--l);scroll-margin-top:12px}.change>input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--a)}.change:has(>input:not(:checked)) div{opacity:.5}
 .text{background:var(--f);border-radius:8px;padding:14px 16px;margin:12px 0}.text p{margin:0}.where{font-weight:600;margin-bottom:6px!important}.today,.new{display:grid;grid-template-columns:52px minmax(0,1fr)}.text span{color:var(--s)}.today{color:var(--s)}.new b{font-weight:600;user-select:all}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}.pair figcaption{font-weight:600;margin:0 0 6px}.pair .poor{color:var(--poor)}.pair .good{color:var(--good)}.google{background:var(--f);border-radius:8px;padding:14px 16px;font-size:15px;overflow-wrap:anywhere}.google span{color:var(--s);font-size:14px}.google b{display:block;font-size:18px;line-height:1.3;font-weight:500;color:#1a0dab;margin:2px 0 4px}.google p{margin:0;color:var(--s)}
@@ -66,6 +67,7 @@ ${map ? `.map div{background-image:url(${file(map.file)})}` : ""}
 </style></head><body><main>
 <div class="top"><div><p class="soft">Review of <a href="${h(url)}">${h(url)}</a><br>${h(date)}</p><h1>${r.verdict}</h1>
 ${summary ? `<p class="lead">${h(summary)}</p>` : ""}<p class="soft">${tally(r, points.length)}${visitor ? "" : " General review: no visitor or goal was given."}</p></div>${cover ? `<img src="${cover}" alt="First screen of the page">` : ""}</div>
+${look ? `<p class="look" id="look"><b>First look:</b> ${unsure(look.what) && unsure(look.who) ? "it is not clear what this is or who it is for." : `${ended(look.what)} For: ${ended(look.who)}`} Would press ${/^nothing\W*$/i.test(look.press) ? "nothing" : `“${h(look.press.replace(/^["“]+|["”.]+$/g, ""))}”`}. Would ask: ${ended(look.doubt)} <small>${look.blind ? "From an AI that saw only the first phone screen." : "From the first phone screen, before reading the rest."}</small></p>` : ""}
 ${visitor ? `<section class="visitor" id="visitor"><p><b class="${{ acts: "good", explores: "fair", leaves: "poor" }[visitor.result]}">${visitor.title}.</b> ${h(visitor.who)}</p>
 <details class="fold"><summary>See what they would do, and why</summary>${visitor.goal ? `<p><b>What they want:</b> ${h(visitor.goal)}</p>` : ""}<ol>${visitor.steps.map(s => `<li>${withShots(s.sees)} <b>${h(s.does)}</b></li>`).join("")}</ol>${visitor.why ? `<p><b>Why:</b> ${withShots(visitor.why)}</p>` : ""}<p class="soft">A prediction made by reading the page as this person, not a test with real people.</p></details></section>` : ""}
 ${keep.length ? `<section class="keep"><h2>What already works: keep it</h2><ul>${keep.map(k => `<li>${withShots(k)}</li>`).join("")}</ul></section>` : ""}

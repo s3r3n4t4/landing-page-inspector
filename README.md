@@ -10,6 +10,7 @@ Checks whether your landing page persuades and whether it works: 52 points measu
 - **28 judged points**, evaluated by an AI that follows written criteria and quotes the page: offer, copy, attention, design and trust.
 - **A map of the page** with a number where each change goes, and what already works, so nobody breaks it.
 - **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
+- **A first look without knowing the page.** Before anything is read, another AI sees only the first phone screen and says what it understood, who it is for, what it would press and what it is left wondering. If your assistant cannot start another one, it answers before it reads the rest, and the report says so.
 - **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
 - **Where the main button leads.** It opens that page once, without filling in or sending anything, to see whether it keeps the promise and to take the price and the conditions from there. If a proposed text has a figure that is not on your site, it warns before building the report.
 - **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. Below, each group has its score and a “See details” button with its points and the evidence; the screenshots open the same way.
@@ -115,6 +116,7 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 ## Limits
 
 - Speed is measured on a simulated phone and changes between runs. It does not replace data from real visits.
+- The first look is one AI looking at one image. It shows what the screen fails to say, not what most people would think.
 - Attention and what the visitor would do are predictions, not a study with people. The prediction does not change any score.
 - The program can be wrong. Check each failure by hand before you trust it; you can correct it in `judgments.json`.
 - It does not open pages behind a login, press buttons that are not links or submit forms.
