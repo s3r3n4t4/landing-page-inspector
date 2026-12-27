@@ -44,12 +44,6 @@ Open a new session and type:
 /landing-page-inspector Review my landing page https://example.com
 ```
 
-To update it:
-
-```
-git -C "$HOME/.claude/skills/landing-page-inspector" pull
-```
-
 ### ChatGPT / Codex
 
 Codex uses the same kind of skill in the terminal, in your editor and in the ChatGPT desktop app, and reads it from this folder:
@@ -68,15 +62,29 @@ In the ChatGPT desktop app, type `@` and choose the skill instead of writing `$l
 
 Codex runs without internet access by default, so it will ask for your permission to open the page. Approve it: without it, nothing can be measured.
 
-To update it:
+ChatGPT on the web is not covered: the skill runs a program and opens a browser on your computer.
+
+These steps follow OpenAI’s documentation. A full review has not been tested inside Codex yet: if something fails, [tell me](https://github.com/s3r3n4t4/landing-page-inspector/issues).
+
+### Update
+
+The skill does not update itself. Run the command for your assistant, then open a new session.
+
+Claude Code:
+
+```
+git -C "$HOME/.claude/skills/landing-page-inspector" pull
+```
+
+ChatGPT / Codex:
 
 ```
 git -C "$HOME/.agents/skills/landing-page-inspector" pull
 ```
 
-ChatGPT on the web is not covered: the skill runs a program and opens a browser on your computer.
+To see which version you have, use the same command with `describe --tags` instead of `pull`. If something follows the number, as in `v0.4.0-1-g1a2b3c4`, you also have changes made after that version.
 
-These steps follow OpenAI’s documentation. A full review has not been tested inside Codex yet: if something fails, [tell me](https://github.com/s3r3n4t4/landing-page-inspector/issues).
+To hear about new versions, choose **Watch → Custom → Releases** at the top of this repository.
 
 ### What to ask for
 
