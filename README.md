@@ -10,7 +10,7 @@
 
 Checks whether your landing page persuades and whether it works: 52 points measured in your own browser, 28 judged against written criteria, and one short list of changes, in order and ready to copy. It is a skill for Claude Code and for ChatGPT / Codex, and it also runs from the terminal.
 
-![A finished review of basecamp.com: the verdict, what this visitor would do, what already works, a map of the page and the first change, with its before and after](examples/report.jpg)
+![A finished review of basecamp.com: the verdict, a first look, what this visitor would do, what already works, a map of the page and the first change, with its before and after](examples/report.jpg)
 
 *Sample review of basecamp.com. It was asked for as the owner of a 12-person agency who wants to know what it costs. The judged points and the prediction are an AI's opinion. Basecamp did not take part.*
 
@@ -76,6 +76,8 @@ git -C "$HOME/.agents/skills/landing-page-inspector" pull
 
 ChatGPT on the web is not covered: the skill runs a program and opens a browser on your computer.
 
+These steps follow OpenAI’s documentation. A full review has not been tested inside Codex yet: if something fails, [tell me](https://github.com/s3r3n4t4/landing-page-inspector/issues).
+
 ### What to ask for
 
 Those messages give you a general review. To review the page for someone in particular, say who visits, what they want, or both:
@@ -131,7 +133,7 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 
 An AI that did not see the rules wrote invented pages with an answer key: which points are fine and which have a problem, half of them hard to notice.
 
-On the five pages that the program had never seen, it found **29 of 33 problems** and gave **2 false alarms in 191 points without a problem**. After fixing what the fifteen pages showed, it finds 98 of their 99 problems with no false alarms, but expect the first number on a page of your own: the program was corrected with these.
+On the five pages that the program had never seen, it found **29 of 33 problems** and gave **2 false alarms in 191 points without a problem**. After fixing what the fifteen pages showed, it finds 98 of their 99 problems with no false alarms, but expect the first number on a page of your own: the program was corrected with these. Checking the five public [examples](examples/README.md) by hand showed five more false alarms, which are fixed too.
 
 This covers 48 of the 52 measured points; the other four need a published site. It does not cover the judged points. The pages and their keys are in [`accuracy/`](accuracy), and you can repeat it:
 
@@ -152,7 +154,7 @@ node accuracy/measure.mjs
 
 ## Privacy
 
-The program runs on your computer and has no account or server of its own. It opens the page you give it, opens once the page its main button leads to and its privacy notice, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
+The program runs on your computer and has no account or server of its own. It opens the page you give it, opens once the page its main button leads to and its privacy notice, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, your assistant reads the page text and the screenshots to judge the 28 points.
 
 ## Tests
 

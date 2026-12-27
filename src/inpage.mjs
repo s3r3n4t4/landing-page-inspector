@@ -188,6 +188,18 @@ export function animations() {
   return document.getAnimations().filter(a => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity && isVisible(a.effect.target)).map(a => a.animationName || (a.effect.target.innerText || "").trim().slice(0, 40) || "an element without text").filter((x, i, l) => l.indexOf(x) === i).slice(0, 5);
 }
 
+// Buttons that stay in view when people reach the end: in a bar that follows them, at the top or at the bottom. Signing in is not an action for someone new.
+export async function stays() {
+  document.documentElement.style.scrollBehavior = "auto"; const back = scrollY; scrollTo(0, 1e9); await new Promise(r => setTimeout(r, 700));
+  const follows = e => { for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return true; return false; };
+  const out = [...document.querySelectorAll("a[href],button,[role=button]")].filter(e => {
+    const r = e.getBoundingClientRect(), t = (e.innerText || "").trim(), seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!t || r.height < 28 || !seen || !e.contains(seen) || !follows(e)) return false;
+    const filled = k => { const s = getComputedStyle(k); return s.backgroundImage !== "none" || !/^transparent$|, 0\)$/.test(s.backgroundColor); };
+    return filled(e) || [...e.querySelectorAll("*")].some(k => { const q = k.getBoundingClientRect(); return q.width * q.height > r.width * r.height * .7 && filled(k); });
+  }).map(e => ({ t: e.innerText.trim().replace(/\s+/g, " ").slice(0, 80), href: e.getAttribute("href") || "", inNav: !!e.closest("header,nav,[role=navigation]") })).filter(b => !/^(log ?in|sign ?in|login|ingresar|entrar|acceder|iniciar sesi[oó]n|men[uú]|search|buscar)\b/i.test(b.t));
+  scrollTo(0, back); return out;
+}
+
 // height of a header that stays at the top while scrolling; 0 if there is none
 export const fixedHeader = () => { let e = document.elementFromPoint(innerWidth / 2, 2); for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) { const r = e.getBoundingClientRect(); return scrollY > 0 && r.top <= 2 && r.bottom < innerHeight * .3 ? Math.round(r.bottom) : 0; } return 0; };
 
@@ -240,10 +252,10 @@ export function cutOff(grow) {
   for (const e of all) {
     const s = getComputedStyle(e), cut = /hidden|clip/.test(s.overflowY) && e.clientHeight > 12 && e.clientWidth > 12 && e.scrollHeight > e.clientHeight + 6 && e.innerText?.trim();
     if (!grow) { e.__lpiCut = !!cut; continue; }
-    if (!cut || e.__lpiCut) continue;
+    if (!cut || e.__lpiCut) continue; e.scrollTop = 0; // measuring other things may have scrolled what is inside
     // Only if a text really ends below the edge: decoration that sticks out does not count.
     const edge = e.getBoundingClientRect().bottom, w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let lost = "";
-    while (!lost && w.nextNode()) if (w.currentNode.data.trim()) { const g = document.createRange(); g.selectNodeContents(w.currentNode); if (g.getBoundingClientRect().bottom > edge + 6 && g.getBoundingClientRect().height > 0) lost = w.currentNode.data.trim().replace(/\s+/g, " "); }
+    while (!lost && w.nextNode()) if (w.currentNode.data.trim()) { const p = w.currentNode.parentElement; if (p.closest("[aria-hidden=true]") || !p.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue; const g = document.createRange(); g.selectNodeContents(w.currentNode); if (g.getBoundingClientRect().bottom > edge + 6 && g.getBoundingClientRect().height > 0) lost = w.currentNode.data.trim().replace(/\s+/g, " "); }
     if (lost && !out.some(x => x.t === lost.slice(0, 50))) out.push({ at: window.__lpiAt?.(e) || e.tagName.toLowerCase(), t: lost.slice(0, 50) });
   }
   return out;

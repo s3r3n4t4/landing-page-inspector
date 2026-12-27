@@ -120,7 +120,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   }
   async function desktop() {
     const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); const fills = await t.evaluate(P.firstScreen), arrival = await t.screenshot(), first = await t.evaluate(P.uncover); await t.evaluate(P.scrollThrough); await t.evaluate(P.uncover);
-    d.desktop = await t.evaluate(P.read); d.desktop.fills = fills; await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15, first && arrival);
+    d.desktop = await t.evaluate(P.read); d.desktop.fills = fills; d.desktop.stays = await t.evaluate(P.stays); await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15, first && arrival);
     d.unnamed.push(...await unnamed(t));
     await t.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync("*,*::before,*::after{transition:none!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
     // Tab starts at the top of the page, wherever a window that was closed had left it.
@@ -154,8 +154,10 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   }
   async function motion() {
     const t = await nav.newTab({ width: 1440, height: 900, language, reduceMotion: true }); await t.goTo(url); await wait(1200);
-    const a = await t.screenshot(null, 60); await wait(1200); const b = await t.screenshot(null, 60);
-    d.motion = { changes: !a.equals(b), animations: await t.evaluate(P.animations) }; await t.close();
+    const look = async ms => { await wait(ms); return t.screenshot(null, 60); }; let a = await look(0), b = await look(1200), changes = !a.equals(b);
+    // A slow page may still be painting in the first one: it only counts if something moves later too.
+    if (changes) { a = b; b = await look(1200); changes = !a.equals(b) || !b.equals(await look(3000)); }
+    d.motion = { changes, animations: await t.evaluate(P.animations) }; await t.close();
   }
   async function server() {
     const u = new URL(d.url), origin = u.origin; d.local = /^(localhost|127\.|\[::1\])|\.(localhost|test)$/.test(u.hostname);
