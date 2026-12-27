@@ -11,6 +11,7 @@ Checks whether your landing page persuades and whether it works: 52 points measu
 - **A map of the page** with a number where each change goes, and what already works, so nobody breaks it.
 - **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
 - **A first look without knowing the page.** Before anything is read, another AI sees only the first phone screen and says what it understood, who it is for, what it would press and what it is left wondering. If your assistant cannot start another one, it answers before it reads the rest, and the report says so.
+- **Next to your competition, if you want.** Name one or two competitors when you ask, or add them when the review is finished. You see the first screens side by side, and who is ahead in business (offer, price, difference, proof, risk) and in experience (first screen, main button, steps, speed, reading). What you can learn from them goes into the same seven changes. The skill never chooses a competitor for you.
 - **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
 - **Where the main button leads.** It opens that page once, without filling in or sending anything, to see whether it keeps the promise and to take the price and the conditions from there. If a proposed text has a figure that is not on your site, it warns before building the report.
 - **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. Below, each group has its score and a “See details” button with its points and the evidence; the screenshots open the same way.
@@ -73,6 +74,10 @@ Those messages give you a general review. To review the page for someone in part
 
 > Review https://example.com as the owner of a small bakery who wants to know the price
 
+To compare it with a competitor, name it:
+
+> Review https://example.com and compare it with https://competitor.com
+
 ## How to use the report
 
 1. Read the changes. There are seven or fewer, each one is a single task, and the first one matters most. Under each title you see its impact, how long it takes and who can do it. Minor fixes are together at the end.
@@ -101,6 +106,7 @@ node inspect.mjs https://example.com
 | `--cta "text"` | Says which one is the main button |
 | `--lang es` | Visits the page as someone who reads that language |
 | `--report <folder>` | Builds the report again after you edit `judgments.json` |
+| `--versus <address>` | Compares with a competitor. Repeat it for a second one. With `--report`, adds it to a finished review without measuring your page again |
 | `--changes 1,2,5` | With `--report`, prints only those changes, ready to apply. `all` prints every one |
 | `--before <folder>` | Compares with an earlier review |
 | `--quick` | Measures speed only once. Good for testing, not for scoring |
@@ -116,6 +122,7 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 ## Limits
 
 - Speed is measured on a simulated phone and changes between runs. It does not replace data from real visits.
+- The comparison covers what the pages say, not the companies behind them. “Not said” does not mean that they do not have it.
 - The first look is one AI looking at one image. It shows what the screen fails to say, not what most people would think.
 - Attention and what the visitor would do are predictions, not a study with people. The prediction does not change any score.
 - The program can be wrong. Check each failure by hand before you trust it; you can correct it in `judgments.json`.

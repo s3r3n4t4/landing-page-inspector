@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { section } from "./versus.mjs";
 import { score, tally, readChanges, estimate, intro, change, blanks } from "./score.mjs";
 const h = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const NAME = { pass: "Pass", improve: "Can improve", fail: "Fail", na: "Not applicable", pending: "Pending" };
 
 // The report answers three questions in this order: how is the page, what do I do, and how do you know.
 // It has a single button. Everything that is not needed to act is folded.
-export function report({ url, date, points, dir, before, visitor, look, summary, keep = [], film = [], map, changes: written, small, previews = [] }) {
+export function report({ url, date, points, dir, before, visitor, look, versus, summary, keep = [], film = [], map, changes: written, small, previews = [] }) {
   const r = score(points), previous = before && score(before.points), { changes } = readChanges(written, r.first, small), many = changes.length !== 1, main = changes.filter(c => !c.small).length;
   const image = f => { const a = join(dir, "screenshots", f); return existsSync(a) ? `data:image/jpeg;base64,${readFileSync(a).toString("base64")}` : ""; };
   const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open|next)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
@@ -45,6 +46,9 @@ h1{font-size:clamp(30px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0
 p{margin:0 0 10px;overflow-wrap:anywhere}a{color:var(--a)}small,.soft,.why,.was{color:var(--s)}small{font-size:14px}.soft{font-size:15px}
 .top{display:grid;grid-template-columns:1fr 250px;gap:32px;align-items:start}.top img{width:100%;border:1px solid var(--l);border-radius:8px;display:block}.lead{font-size:20px;line-height:1.45}
 .good{color:var(--good)}.fair{color:var(--fair)}.poor{color:var(--poor)}.no{color:var(--s)}
+.versus p>span{display:block;margin-bottom:6px}.screens{display:grid;grid-template-columns:repeat(var(--n),minmax(0,200px));gap:16px;margin:16px 0}.versus figcaption{overflow-wrap:anywhere}
+.versus table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0;table-layout:fixed}.versus th,.versus td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;overflow-wrap:anywhere}.versus tbody tr{border-top:1px solid var(--l)}.versus th[colspan]{font-size:17px;padding-top:18px}.versus tbody th[scope=row]{font-weight:600}.versus td b{color:var(--good);white-space:nowrap}
+@media(max-width:640px){.versus thead{display:none}.versus tr,.versus th,.versus td{display:block;padding:0}.versus tbody tr{padding:10px 0}.versus td::before{content:attr(data-page) ": ";color:var(--s)}}
 .look{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor{border-top:1px solid var(--l);margin-top:28px;padding-top:20px}.visitor ol{padding-left:22px}.visitor li{margin:0 0 10px}.visitor li b{display:block;font-weight:600}
 .changes{list-style:none;margin:20px 0 0;padding:0}.change{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 16px;padding:26px 0;border-top:1px solid var(--l);scroll-margin-top:12px}.change>input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--a)}.change:has(>input:not(:checked)) div{opacity:.5}
 .text{background:var(--f);border-radius:8px;padding:14px 16px;margin:12px 0}.text p{margin:0}.where{font-weight:600;margin-bottom:6px!important}.today,.new{display:grid;grid-template-columns:52px minmax(0,1fr)}.text span{color:var(--s)}.today{color:var(--s)}.new b{font-weight:600;user-select:all}
@@ -74,6 +78,7 @@ ${keep.length ? `<section class="keep"><h2>What already works: keep it</h2><ul>$
 ${changes.length ? `<section><h2>${main > 1 ? `${main} changes, in order` : main ? "One change" : changes[0].title}</h2><p>${main > 1 ? "Start with the first one: it matters most." : many ? "It is what matters most." : "It is the only thing left to fix."} Untick what you do not want and copy the rest for your AI.${previews.some(p => p?.after || p?.google) || changes.some(c => c.impact) ? ` ${[previews.some(p => p?.after || p?.google) && "“After”", changes.some(c => c.impact) && "impact and time"].filter(Boolean).join(", ").replace(/^i/, "I")} are estimates.` : ""}</p>${where}
 <ol class="changes">${changes.map(card).join("")}</ol>
 <div class="bar"><button type="button" id="copy">Copy everything</button><p id="notice" role="status">Paste it into Claude Code, Codex, Cursor or another AI that can edit your page.</p></div><pre id="intro" hidden>${h(intro(url, visitor, keep))}</pre><pre id="by-hand" tabindex="0" hidden></pre></section>` : "<h2>Nothing to change</h2><p>Every point that applies passes.</p>"}
+${versus ? section(versus, dir, h) : ""}
 <h2>Score by group</h2><p>Press “See details” to open a group: its points, and the evidence for each one.</p>
 ${r.groups.map(group).join("\n")}
 ${shots.length ? `<details class="shots"><summary><span>Screenshots<small>${shots.length} images</small></span>${more}</summary>${[["mobile", "Mobile", 170], ["desktop", "Desktop", 360], ["open", "Desktop with collapsed sections open", 360], ["next", "Where the main button leads", 170]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div>` : ""; }).join("")}</details>` : ""}

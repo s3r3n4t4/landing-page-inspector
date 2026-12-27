@@ -4,7 +4,8 @@ import { join } from "node:path";
 import * as P from "./inpage.mjs";
 import { place, PRICE } from "./action.mjs";
 
-const LIMIT = 12000, BLOCKED = /just a moment|verify (that )?you are (a )?human|are you a robot|access denied|captcha|attention required|checking your browser/i;
+const LIMIT = 12000;
+export const BLOCKED = /just a moment|verify (that )?you are (a )?human|are you a robot|access denied|captcha|attention required|checking your browser/i;
 // Without what usually identifies a person or a campaign.
 const short = u => { const x = new URL(u); return x.origin + x.pathname + x.hash; };
 
@@ -45,7 +46,7 @@ export async function nextStep(nav, d, { language, dir }) {
   function shoot(n, image) { writeFileSync(join(dir, "screenshots", `next-0${n}.jpg`), image); step.shots = n; }
 }
 const visibleFields = r => r.fields.filter(f => f.visible).map(f => f.name ? `${f.name} (${f.type})` : f.type);
-export const amounts = text => { const t = String(text).replace(/\s+/g, " "); let end = 0; return [...t.matchAll(new RegExp(PRICE.source, "gi"))].filter(m => m.index >= end && (end = m.index + m[0].length + 40)).map(m => t.slice(Math.max(0, m.index - 40), m.index + m[0].length + 40).trim()).filter((x, i, all) => all.indexOf(x) === i).slice(0, 10); };
+export const amounts = text => { const t = String(text).replace(/\s+/g, " "); let end = 0; return [...t.matchAll(new RegExp(PRICE.source, "gi"))].filter(m => m.index >= end && (end = m.index + m[0].length + 40)).map(m => { const from = Math.max(0, m.index - 40), to = m.index + m[0].length + 40; return (from ? t.slice(from, m.index).replace(/^\S*\s/, "") : t.slice(0, m.index)) + t.slice(m.index, m.index + m[0].length) + (to < t.length ? t.slice(m.index + m[0].length, to).replace(/\s\S*$/, "") : t.slice(m.index + m[0].length)); }).map(x => x.trim()).filter((x, i, all) => all.indexOf(x) === i).slice(0, 10); };
 
 // What whoever judges reads. The marker separates what the program says from what the page says.
 export const TEXT = "## What it says";
