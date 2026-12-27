@@ -80,7 +80,7 @@ export const POINTS = [
   J("conversion-cta-text", "conversion", 4, "The button says what will happen", "“Submit” or “More” give no reason to click.",
     { pass: "Read on its own, the button states the action.", improve: "It is understandable, but could be more specific.", fail: "It is generic or misleading." },
     "Use a verb and a result, for example “Book a call”."),
-  M("conversion-final-cta", "conversion", 3, "The action is repeated at the end", "People who reach the bottom are the most interested.", "Repeat the main action or the contact option in the last section."),
+  M("conversion-final-cta", "conversion", 3, "The action is repeated at the end", "People who reach the bottom are the most interested.", "Repeat the main action or the contact option in the last section. Another button, such as the blog, does not count."),
   M("conversion-form", "conversion", 4, "The form is short and clear", "Each extra field means fewer people finish.", "Keep 5 fields or fewer and give each one a visible label."),
   J("conversion-feedback", "conversion", 3, "The form says whether it worked", "Without feedback, people try again or leave.",
     { pass: "There are clear error, sending and success messages.", improve: "One of the three is missing.", fail: "There is no feedback.", na: "There is no form." },

@@ -36,7 +36,7 @@ export async function nextStep(nav, d, { language, dir }) {
       const answers = t.events.filter(e => e.method === "Network.responseReceived" && e.params.type === "Document"), doc = answers.findLast(e => short(e.params.response.url).split("#")[0] === step.arrives.split("#")[0]) || answers[0];
       step.status = doc?.params.response.status || 0; await t.evaluate(P.scrollThrough);
       const r = await t.evaluate(P.read), top = r.headings.find(([n]) => n === 1) || r.headings[0];
-      Object.assign(step, { title: r.title, heading: top?.[1] || "", text: r.fullText, fields: visibleFields(r), overflow: r.overflow, amounts: amounts(r.text), buttons: [...new Set(r.buttons.filter(b => b.y + b.h <= r.H).map(b => b.t))].slice(0, 6) });
+      Object.assign(step, { title: r.title, heading: top?.[1] || "", text: r.fullText, fields: visibleFields(r), form: r.fields.filter(f => f.visible), privacy: r.links.some(([u, t]) => /privac|datos personales|datenschutz|confidentialit/i.test(t + " " + u)), overflow: r.overflow, amounts: amounts(r.text), buttons: [...new Set(r.buttons.filter(b => b.y + b.h <= r.H).map(b => b.t))].slice(0, 6) });
       if ([401, 403, 429, 503].includes(step.status) || (r.words < 120 && BLOCKED.test(`${r.title} ${r.text}`))) step.blocked = true;
       const size = await t.evaluate(() => ({ height: document.documentElement.scrollHeight, H: innerHeight })), pages = Math.min(3, Math.ceil(size.height / size.H));
       for (let i = 0; i < pages; i++) { await t.evaluate(y => scrollTo(0, y), i * size.H); await new Promise(r => setTimeout(r, 250)); shoot(i + 1, await t.screenshot()); }

@@ -119,13 +119,25 @@ node inspect.mjs https://example.com
 | `--before <folder>` | Compares with an earlier review |
 | `--quick` | Measures speed only once. Good for testing, not for scoring |
 
-The report is in English. The page can be in any language; generic links and form fields are recognized in English and Spanish.
+The report is in English. The page can be in any language; generic links, empty titles and form fields are recognized in English and Spanish.
 
 ## How it scores
 
 Each point weighs from 1 to 5. A pass counts in full, "can improve" counts half and a fail counts nothing. Points that do not apply are left out. A critical failure, such as an exposed key or a broken image, caps its group at 40 and sets the verdict to "Do not publish yet".
 
 The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
+
+## How often it is right
+
+An AI that did not see the rules wrote invented pages with an answer key: which points are fine and which have a problem, half of them hard to notice.
+
+On the five pages that the program had never seen, it found **29 of 33 problems** and gave **2 false alarms in 191 points without a problem**. After fixing what the fifteen pages showed, it finds 98 of their 99 problems with no false alarms, but expect the first number on a page of your own: the program was corrected with these.
+
+This covers 48 of the 52 measured points; the other four need a published site. It does not cover the judged points. The pages and their keys are in [`accuracy/`](accuracy), and you can repeat it:
+
+```
+node accuracy/measure.mjs
+```
 
 ## Limits
 
@@ -140,7 +152,7 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 
 ## Privacy
 
-The program runs on your computer and has no account or server of its own. It opens the page you give it, opens once the page its main button leads to, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
+The program runs on your computer and has no account or server of its own. It opens the page you give it, opens once the page its main button leads to and its privacy notice, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
 
 ## Tests
 

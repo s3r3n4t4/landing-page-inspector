@@ -12,6 +12,10 @@ const ANALYTICS = /google-analytics|googletagmanager|plausible\.io|umami|matomo|
 // A tool served from the site's own address is still known by the cookie it leaves.
 const COOKIES = [["PostHog", /^ph_.+_posthog$/], ["Google Analytics", /^_ga(_|$)/], ["Microsoft Clarity", /^_clck$/], ["Matomo", /^_pk_id/], ["Mixpanel", /^mp_.+_mixpanel$/], ["Amplitude", /^(AMP_|amplitude_id)/], ["Hotjar", /^_hjSession/]];
 export const toolsFromCookies = names => COOKIES.filter(([, r]) => names.some(n => r.test(n))).map(([t]) => `${t} (by its cookie)`);
+// Notices, chats and deferred code often arrive just after the page has loaded, and that is when they move it or block it.
+const SETTLE = 3000;
+// Words that a link to the privacy notice uses.
+export const PRIVACY = /privac|datos personales|datenschutz|confidentialit/i;
 const ROBOTS = ["Googlebot", "Bingbot", "OAI-SearchBot", "GPTBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot"];
 
 function requestsFrom(events) {
@@ -30,11 +34,11 @@ const errors = ev => ev.flatMap(({ method: m, params: p }) =>
   m === "Runtime.consoleAPICalled" && p.type === "error" ? [p.args.map(a => a.value ?? a.description ?? "").join(" ")] :
   m === "Log.entryAdded" && p.entry.level === "error" && p.entry.source !== "network" ? [p.entry.text] : []).map(t => String(t).slice(0, 200));
 
-async function takeScreenshots(t, dir, name, max) {
+async function takeScreenshots(t, dir, name, max, arrival) {
   const { height, H } = await t.evaluate(() => ({ height: document.documentElement.scrollHeight, H: innerHeight })), list = [];
   // Each screenshot starts where the previous one ended, minus what a fixed header covers.
   await t.evaluate(() => scrollTo(0, innerHeight)); await wait(400); const header = await t.evaluate(P.fixedHeader);
-  for (let i = 0, y = 0; y < height && i < max; i++, y += H - header) { await t.evaluate(y => scrollTo(0, y), y); await wait(250); const f = `${name}-${String(i + 1).padStart(2, "0")}.jpg`; writeFileSync(join(dir, f), await t.screenshot()); list.push(f); }
+  for (let i = 0, y = 0; y < height && i < max; i++, y += H - header) { await t.evaluate(y => scrollTo(0, y), y); await wait(250); const f = `${name}-${String(i + 1).padStart(2, "0")}.jpg`; writeFileSync(join(dir, f), i || !arrival ? await t.screenshot() : arrival); list.push(f); }
   await t.evaluate(() => scrollTo(0, 0)); return list;
 }
 
@@ -44,7 +48,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   try {
     log(`Speed on a phone with slow 4G (${runs === 1 ? "once" : runs + " times"})`);
     const v = [];
-    for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); const x = await t.evaluate(P.speed); x.lcpBytes = requestsFrom(t.events).find(q => q.url === x.lcpUrl)?.bytes || 0; v.push(x); await t.close(); }
+    for (let i = 0; i < runs; i++) { const t = await nav.newTab({ width: 390, height: 844, mobile: true, language, slow: true, before: P.OBSERVE }); await t.goTo(url); await wait(SETTLE); const x = await t.evaluate(P.speed); x.lcpBytes = requestsFrom(t.events).find(q => q.url === x.lcpUrl)?.bytes || 0; v.push(x); await t.close(); }
     // The explanation comes from the same visit as the figure, so that its parts add up.
     const middle = k => [...v].sort((a, b) => a[k] - b[k])[Math.floor(v.length / 2)], l = middle("lcp"), b = middle("blocking"), code = new Map(), from = new Map();
     for (const [u, ms] of b.scripts) { const own = !u || u.split("#")[0] === b.url, name = own ? "code inside the page" : /^https?:/.test(u) ? `${fileName(u)} (${new URL(u).host})` : "code without a file"; code.set(name, (code.get(name) || 0) + ms); if (!own && u) from.set(name, u); }
@@ -60,7 +64,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     log("Mobile, desktop, motion, server and where the main button leads");
     await Promise.all([mobile(), menu(), narrow(), desktop(), motion()]);
     d.main = mainAction(d.desktop, d.mobile, cta);
-    await Promise.all([server(), sharing(), nextStep(nav, d, { language, dir }).then(x => { d.next = x; }), ...d.desktop.hreflang.filter(([l, h]) => l !== "x-default" && new URL(h).host === new URL(d.url).host).slice(0, 6).map(version)]);
+    await Promise.all([server(), sharing(), nextStep(nav, d, { language, dir }).then(x => { d.next = x; }), privacy(), ...d.desktop.hreflang.filter(([l, h]) => l !== "x-default" && new URL(h).host === new URL(d.url).host).slice(0, 6).map(version)]);
     d.versions.sort((a, b) => a.lang.localeCompare(b.lang));
   } finally { await nav.close(); }
   return d;
@@ -78,10 +82,10 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   async function mobile() {
     const t = await nav.newTab({ width: 390, height: 844, mobile: true, language }); await t.goTo(url);
     d.covered = await t.evaluate(P.covered); const fills = await t.evaluate(P.firstScreen); d.unnamed.push(...await unnamed(t));
-    await t.evaluate(P.scrollThrough); d.mobile = await t.evaluate(P.read); d.mobile.fills = fills; await contrastOverImages(t, d.mobile);
-    d.screenshots.mobile = await takeScreenshots(t, screenshots, "mobile", 20);
-    await t.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await wait(400);
-    d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing, overflowingAt: x.overflowingAt })); await t.close();
+    const arrival = await t.screenshot(), first = await t.evaluate(P.uncover); await t.evaluate(P.scrollThrough); await t.evaluate(P.uncover); d.mobile = await t.evaluate(P.read); d.mobile.fills = fills; await contrastOverImages(t, d.mobile);
+    d.screenshots.mobile = await takeScreenshots(t, screenshots, "mobile", 20, first && arrival);
+    await t.evaluate(P.cutOff, false); await t.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await wait(400);
+    d.largeText = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing, overflowingAt: x.overflowingAt })); d.largeText.cut = await t.evaluate(P.cutOff, true).catch(() => []); await t.close();
   }
   async function contrastOverImages(t, r) {
     await t.evaluate(P.prepareCapture); const empty = await nav.newTab({ width: 400, height: 300, language });
@@ -95,7 +99,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
   }
   // In its own tab: a menu left open would cover everything else.
   async function menu() {
-    const t = await nav.newTab({ width: 390, height: 844, mobile: true, language }); await t.goTo(url); await wait(500);
+    const t = await nav.newTab({ width: 390, height: 844, mobile: true, language }); await t.goTo(url); await wait(500); await t.evaluate(P.uncover);
     d.menu = { added: 0, button: false };
     for (const c of await t.evaluate(P.menuCandidates)) {
       d.menu.button = true; const before = new Set(await t.evaluate(P.onScreen));
@@ -115,10 +119,12 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.narrow = await t.evaluate(P.read).then(x => ({ overflow: x.overflow, overflowing: x.overflowing, overflowingAt: x.overflowingAt })); await t.close();
   }
   async function desktop() {
-    const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); const fills = await t.evaluate(P.firstScreen); await t.evaluate(P.scrollThrough);
-    d.desktop = await t.evaluate(P.read); d.desktop.fills = fills; await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15);
+    const t = await nav.newTab({ width: 1440, height: 900, language }); await t.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); await t.goTo(url); const fills = await t.evaluate(P.firstScreen), arrival = await t.screenshot(), first = await t.evaluate(P.uncover); await t.evaluate(P.scrollThrough); await t.evaluate(P.uncover);
+    d.desktop = await t.evaluate(P.read); d.desktop.fills = fills; await contrastOverImages(t, d.desktop); d.screenshots.desktop = await takeScreenshots(t, screenshots, "desktop", 15, first && arrival);
     d.unnamed.push(...await unnamed(t));
     await t.evaluate(() => { const s = new CSSStyleSheet(); s.replaceSync("*,*::before,*::after{transition:none!important}"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; });
+    // Tab starts at the top of the page, wherever a window that was closed had left it.
+    await t.evaluate(() => { const e = document.createElement("i"); e.tabIndex = -1; document.body.prepend(e); e.focus({ preventScroll: true }); e.remove(); });
     d.focus = [];
     for (let i = 0; i < 25; i++) { for (const type of ["rawKeyDown", "keyUp"]) await t.cdp("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); const f = await t.evaluate(P.focus); if (!f) break; d.focus.push(f); }
     await t.evaluate(() => document.activeElement?.blur()); // otherwise the focus outline shows in the next screenshots
@@ -132,7 +138,7 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     // Only what people notice: no analytics calls, which often fail without affecting anyone.
     const failed = requests.filter(x => (x.status >= 400 || x.failure) && /^(Stylesheet|Script|Font|Media|Document)$/.test(x.type)).map(x => ({ u: new URL(x.url), reason: x.status >= 400 ? x.status : x.failure })), site = owner(new URL(d.desktop.url).hostname);
     const describe = x => `${x.u.host}${x.u.pathname.slice(0, 90)} (${x.reason})`; d.failed = failed.filter(x => owner(x.u.hostname) === site).map(describe); d.thirdParty = failed.filter(x => owner(x.u.hostname) !== site).map(describe);
-    const heaviest = requests.reduce((a, b) => (b.bytes || 0) > (a.bytes || 0) ? b : a); d.heaviest = { name: fileName(heaviest.url), bytes: heaviest.bytes || 0 };
+    const heaviest = requests.reduce((a, b) => (b.bytes || 0) > (a.bytes || 0) ? b : a); d.heaviest = { name: heaviest.type === "Document" && heaviest.url.split("#")[0] === d.desktop.url.split("#")[0] ? "the page itself" : fileName(heaviest.url).replace(/^an image from/, heaviest.type === "Image" ? "an image from" : "a file from"), bytes: heaviest.bytes || 0 };
     d.weight = requests.reduce((s, x) => s + (x.bytes || 0), 0); d.requestCount = requests.length;
     d.bytesByFile = Object.fromEntries(requests.map(x => [x.url, x.bytes || 0]));
     d.analytics = [...new Set(requests.filter(x => ANALYTICS.test(x.url)).map(x => new URL(x.url).hostname))];
@@ -159,6 +165,15 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.access = ROBOTS.map(r => [r, isAllowed(d.robots || "", r, u.pathname)]);
     const sitemap = d.robots?.match(/^\s*sitemap:\s*(\S+)/im)?.[1]; d.sitemapAnnounced = !!sitemap;
     const m = await requestText(sitemap || origin + "/sitemap.xml"); d.sitemapSilent = !m.status; d.sitemap = m.status === 200 && /<(urlset|sitemapindex)/.test(m.body);
+  }
+  // A link to a notice is not a notice: it is opened to see whether it says something.
+  async function privacy() {
+    const [href] = d.desktop.links.find(([u, t]) => PRIVACY.test(t + " " + u) && /^https?:/.test(u)) || [], own = d.url.split("#")[0]; if (!href || href.split("#")[0] === own) return;
+    const t = await nav.newTab({ width: 1440, height: 900, language });
+    try {
+      await t.goTo(href); await wait(500); const answer = t.events.findLast(e => e.method === "Network.responseReceived" && e.params.type === "Document")?.params.response;
+      d.privacy = { address: href.split(/[?#]/)[0], status: answer?.status || 0, html: /html/.test(answer?.mimeType || ""), words: await t.evaluate(() => { const c = (document.querySelector("main,article") || document.body).cloneNode(true); c.querySelectorAll("script,style,noscript,template,nav,header,footer").forEach(n => n.remove()); return (c.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; }) };
+    } catch { /* it stays unknown */ } finally { await t.close(); }
   }
   async function sharing() {
     const og = d.desktop.meta["og:image"]; const t = await nav.newTab({ width: 800, height: 600, language });

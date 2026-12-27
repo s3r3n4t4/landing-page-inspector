@@ -1,5 +1,6 @@
 // Exactly where each measured problem is: every file and every element. The report stays short; this goes in the text that is copied, for whoever edits the page.
 import { fileName } from "./network.mjs";
+import { wrongKeyboard, emptyAlt } from "./words.mjs";
 const MAX = 20, kb = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB", cut = (t, n = 50) => t.length > n ? t.slice(0, n) + "…" : t;
 // Files of the site by their path, which is how they are found in the project. Never what comes after the question mark.
 const file = (u, d) => { try { let x = new URL(u, d.url); const inner = x.pathname.includes("/_next/image") && x.searchParams.get("url"); if (inner) x = new URL(inner, x); return /^data:/.test(u) ? "an image written inside the page" : x.origin === new URL(d.url).origin ? x.pathname : x.host + x.pathname; } catch { return fileName(u); } };
@@ -18,7 +19,7 @@ const WHERE = {
   "mobile-overflow": d => (d.mobile.overflow > 1 ? d.mobile : d.narrow).overflowingAt?.map(a => `\`${a}\``),
   "mobile-tap-targets": d => group(d.mobile.smallTargetsAt || [], x => `${x.w}×${x.h} px`),
   "mobile-text-size": d => { const x = d.mobile.texts, tiny = x.filter(t => t.px < 12); return group([...tiny, ...x.filter(t => t.n > 60 && t.px < 14 && t.px >= 12)], t => `${+t.px.toFixed(1)} px`); },
-  "mobile-keyboard": d => d.mobile.fields.filter(f => f.visible && ((/mail|correo/i.test(f.name) && f.type !== "email") || (/tel|phone|cel/i.test(f.name) && f.type !== "tel"))).map(f => `\`${f.at}\` (${f.name}) has type="${f.type}"`),
+  "mobile-keyboard": d => d.mobile.fields.filter(f => f.visible && wrongKeyboard(f)).map(f => `\`${f.at}\` (${f.name}) has type="${f.type}"`),
   "speed-lcp": d => [d.speed.lcpUrl && `The main image: ${file(d.speed.lcpUrl, d)}`],
   "speed-blocking": d => (d.speed.scripts || []).filter(x => x.ms >= 50).map(x => `${x.url ? file(x.url, d) : x.name}: ${Math.round(x.ms)} ms`),
   "speed-weight": d => Object.entries(d.bytesByFile).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([u, b]) => `${file(u, d)}: ${kb(b)}`),
@@ -30,8 +31,8 @@ const WHERE = {
   "accessibility-contrast": d => { const low = new Map(); for (const x of [...d.desktop.texts, ...d.mobile.texts]) if (!x.disabled && x.contrast !== null && x.contrast < x.minimum && !(low.get(x.t)?.contrast <= x.contrast)) low.set(x.t, x); return group([...low.values()], x => `${x.contrast}:1${x.color ? `, text ${x.color}` : ""}${x.overImage ? " over an image or gradient" : ""}, needs ${x.minimum}:1`); },
   "accessibility-names": d => d.unnamedAt,
   "accessibility-keyboard": d => group(d.focus.filter(f => !f.visible && f.at), () => "shows no change when active"),
-  "accessibility-alt-text": d => d.desktop.images.filter(i => !i.hidden && i.alt === null && i.w > 3).map(i => `${file(i.src, d)} in \`${i.at}\``),
-  "accessibility-large-text": d => d.largeText.overflowingAt?.map(a => `\`${a}\``),
+  "accessibility-alt-text": d => d.desktop.images.filter(i => !i.hidden && ((i.alt === null && i.w > 3) || emptyAlt(i.alt))).map(i => `${file(i.src, d)} in \`${i.at}\``),
+  "accessibility-large-text": d => [...(d.largeText.overflowingAt || []).map(a => `\`${a}\``), ...(d.largeText.cut || []).map(x => `\`${x.at}\` cuts “${cut(x.t)}”`)],
   "technical-resources": d => [...d.images.filter(i => i.broken).map(i => file(i.src, d)), ...d.failed, ...d.thirdParty],
   "technical-links": d => d.links.broken.map(r => `“${cut(r.text || "no text")}” → ${file(r.url, d)} (${r.status || r.error})`),
 };

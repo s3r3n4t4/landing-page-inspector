@@ -81,13 +81,18 @@ export function read() {
     const s = getComputedStyle(e), r = e.getBoundingClientRect(), c = rgb(s.backgroundColor), t = name(e);
     const layer = [...e.querySelectorAll("*")].some(k => { const q = k.getBoundingClientRect(), z = getComputedStyle(k); return q.width * q.height > r.width * r.height * .7 && (z.backgroundImage !== "none" || rgb(z.backgroundColor)[3] > .5); });
     const solid = c[3] > .5 || layer, border = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none";
-    return { at: at(e), t: t.slice(0, 80), href: e.getAttribute("href") || "", x: r.left, y: r.top + scrollY, w: r.width, h: r.height, solid: solid || s.backgroundImage !== "none", border, inNav: !!e.closest("header,nav,dialog,[role=navigation]"), status: e.hasAttribute("aria-pressed"), fixed: fixed(e), emphasis: (() => { const f = ownBackground(e.parentElement); return c && c[3] > .5 && f ? contrast(blend(c, f), f) : 1; })() };
+    return { at: at(e), t: t.slice(0, 80), href: e.getAttribute("href") || "", leadsTo: (() => { const h = /^#./.test(e.getAttribute("href") || "") && document.getElementById(decodeURIComponent(e.hash.slice(1))); return h ? [...h.querySelectorAll("a,button,input[type=submit]")].filter(visible).map(name).filter(Boolean).slice(0, 12) : []; })(), x: r.left, y: r.top + scrollY, w: r.width, h: r.height, solid: solid || s.backgroundImage !== "none", border, inNav: !!e.closest("header,nav,dialog,[role=navigation]"), status: e.hasAttribute("aria-pressed"), fixed: fixed(e), emphasis: (() => { const f = ownBackground(e.parentElement); return c && c[3] > .5 && f ? contrast(blend(c, f), f) : 1; })() };
   }).filter(b => b.t && b.h >= 28 && (b.solid || b.border) && !b.status);
 
-  // hard-to-tap elements: under 24 px with another one nearby (WCAG 2.2, 2.5.8); links inside a sentence are excluded
-  const boxes = interactive.filter(e => !e.closest("dialog:not([open]),[inert],[aria-hidden=true]")).map(e => ({ e, r: e.getBoundingClientRect() }));
+  // hard-to-tap elements: under 24 px with another one nearby (WCAG 2.2, 2.5.8); links inside a sentence are excluded. Two small buttons side by side need a bit more room
+  // Without the viewport tag, a phone draws the page as wide as a desktop and shrinks it: everything ends up smaller than its size in the code.
+  const zoom = /width\s*=\s*(device-width|\d)/.test(document.querySelector("meta[name=viewport i]")?.content || "") ? 1 : Math.min(1, screen.width / W);
+  // An option is tapped on its label too, even when the page hides the native control.
+  const option = e => e.matches("input[type=radio],input[type=checkbox]"), box = e => { const all = [e, ...(option(e) ? e.labels || [] : [])].map(x => x.getBoundingClientRect()).filter(r => r.width && r.height), left = Math.min(...all.map(r => r.left)) * zoom, top = Math.min(...all.map(r => r.top)) * zoom, right = Math.max(...all.map(r => r.right)) * zoom, bottom = Math.max(...all.map(r => r.bottom)) * zoom; return { left, top, right, bottom, width: right - left, height: bottom - top }; };
+  const tappable = [...interactive, ...[...document.querySelectorAll("input[type=radio],input[type=checkbox]")].filter(e => !interactive.includes(e) && [...(e.labels || [])].some(visible))];
+  const boxes = tappable.filter(e => !e.closest("dialog:not([open]),[inert],[aria-hidden=true]")).map(e => ({ e, r: box(e) }));
   const inSentence = e => { const p = e.parentElement; return e.tagName === "A" && getComputedStyle(e).display === "inline" && clean(p.innerText).length > clean(e.innerText).length + 12; };
-  const small = boxes.filter(({ e, r }) => (r.width < 24 || r.height < 24) && !inSentence(e) && boxes.some(({ e: o, r: q }) => o !== e && !o.contains(e) && !e.contains(o) && Math.hypot((r.left + r.right - q.left - q.right) / 2, (r.top + r.bottom - q.top - q.bottom) / 2) < 24)), smallTargetsAt = small.map(({ e, r }) => ({ at: at(e), t: name(e).slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) })), smallTargets = small.map(({ e, r }) => `${name(e).slice(0, 40) || "a dot or icon without text"} (${Math.round(r.width)}×${Math.round(r.height)} px)`);
+  const small = boxes.filter(({ e, r }) => (r.width < 24 || r.height < 24) && !inSentence(e) && boxes.some(({ e: o, r: q }) => o !== e && !o.contains(e) && !e.contains(o) && Math.hypot((r.left + r.right - q.left - q.right) / 2, (r.top + r.bottom - q.top - q.bottom) / 2) < 24 + (e.matches("button,input,select,[role=button]") && o.matches("button,input,select,[role=button]") ? 8 : 0))), called = e => (option(e) && clean(e.labels?.[0]?.textContent)) || name(e), smallTargetsAt = small.map(({ e, r }) => ({ at: at(e), t: called(e).slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) })), smallTargets = small.map(({ e, r }) => `${called(e).slice(0, 40) || "a dot or icon without text"} (${Math.round(r.width)}×${Math.round(r.height)} px)`);
 
   const overflow = document.documentElement.scrollWidth - W;
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
@@ -95,24 +100,27 @@ export function read() {
   window.__lpiPending = pending.map(([e, node, color], i) => ({ e, node, color, i })).filter(({ e, color, i }) => texts[i].contrast === null && color?.[3] && getComputedStyle(e).webkitBackgroundClip !== "text");
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet); scrollTo(0, 0);
   const paragraphs = [...document.querySelectorAll("p,li,dd")].filter(e => visible(e) && !e.querySelector("p,li,ul,div")).map(e => { const s = getComputedStyle(e), t = clean(e.innerText), lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.3, r = e.getBoundingClientRect(); return { at: at(e), t: t.slice(0, 90), words: t.split(" ").length, perLine: t.length > 120 && !e.closest("footer") ? Math.round(t.length / Math.max(1, Math.round(r.height / lh))) : 0 }; });
-  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea")].map(e => ({ at: at(e), type: e.type, name: e.name || e.id, label: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), auto: e.autocomplete, px: parseFloat(getComputedStyle(e).fontSize), visible: visible(e) && !e.closest("[aria-hidden=true]") && e.getBoundingClientRect().right + scrollX > 0 })); // without the hidden fields that trap bots
+  const fields = [...document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea")].map(e => ({ at: at(e), type: e.type, name: e.name || e.id, says: clean([...(e.labels || [])].map(l => l.innerText).join(" ") || e.getAttribute("aria-label") || e.placeholder || e.title || e.previousElementSibling?.innerText).slice(0, 60), named: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.placeholder || e.title), form: [...document.forms].indexOf(e.form), mode: e.inputMode, label: !!(e.labels?.length || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby")), auto: e.autocomplete, px: parseFloat(getComputedStyle(e).fontSize), visible: visible(e) && !e.closest("[aria-hidden=true]") && e.getBoundingClientRect().right + scrollX > 0 })); // without the hidden fields that trap bots
   const meta = n => document.querySelector(`meta[name="${n}" i],meta[property="${n}" i]`)?.content ?? null;
   const nav = [...document.querySelectorAll("header a[href],nav a[href],[role=navigation] a[href]")];
   return {
     // The innermost ones: what holds them sticks out too, but it is not the cause.
     overflowingAt: overflow > 1 ? [...document.querySelectorAll("body *")].filter(e => visible(e) && e.getBoundingClientRect().right > W + 1).filter((e, i, all) => !all.some(o => o !== e && e.contains(o))).map(at).filter((x, i, all) => all.indexOf(x) === i) : [],
-    genericLinks: [...document.querySelectorAll("a[href]")].filter(a => /^(haz )?cli[ck]k?( aqu[ií]| here)?$|^(aqu[ií]|here|m[aá]s|more|ver m[aá]s|leer m[aá]s|saber m[aá]s|read more|learn more|link|enlace)$/i.test(name(a))).map(a => `\`${at(a)}\` “${name(a)}” → ${a.getAttribute("href").split("?")[0]}`),
+    genericLinks: [...document.querySelectorAll("a[href]")].filter(a => /^((haz |please )?cli[ck]k?( en)?( aqu[ií]| here| this link| este enlace)?|(pulsa |entra )?aqu[ií]|here|this|m[aá]s|(ver|leer|saber|conoce|conocer|descubre|descubrir|mostrar) m[aá]s|m[aá]s (info|informaci[oó]n|detalles)|(read|learn|see|view|show|discover|find out|explore) more|more( info| information| details)?|(ver |see |view )?(detalles|details)|info|link|enlace|go|ir)$/i.test(name(a).replace(/[^\p{L}\p{N}]+$/u, "").replace(/^[^\p{L}\p{N}]+/u, ""))).map(a => `\`${at(a)}\` “${name(a)}” → ${a.getAttribute("href").split("?")[0]}`),
     url: location.href, W, H, height, overflow, overflowing: overflow > 1 ? [...document.querySelectorAll("body *")].filter(e => visible(e) && e.getBoundingClientRect().right > W + 1).map(e => clean(e.innerText).slice(0, 40)).map((t, i, a) => t ? `“${t}”` : "an element without text").filter((t, i, a) => a.indexOf(t) === i).slice(0, 5) : [],
-    title: document.title, language: document.documentElement.lang, meta: Object.fromEntries(["description", "viewport", "robots", "og:title", "og:description", "og:image", "og:image:alt", "twitter:card"].map(n => [n, meta(n)])),
+    siteName: meta("og:site_name") || "", brand: clean([...document.querySelectorAll("header a[href], nav a[href], a.logo, a.brand")].find(a => /^(\/|#|#top|\.\/|)$/.test(a.getAttribute("href")) || a.href.split("#")[0] === location.href.split("#")[0] && !a.hash)?.innerText).slice(0, 40),
+    title: document.title, language: document.documentElement.lang, meta: Object.fromEntries(["description", "viewport", "robots", "googlebot", "og:title", "og:description", "og:image", "og:image:alt", "twitter:card"].map(n => [n, meta(n)])),
     canonical: [...document.querySelectorAll("link[rel=canonical]")].map(l => l.getAttribute("href")), hreflang: [...document.querySelectorAll("link[rel=alternate][hreflang]")].map(l => [l.hreflang, l.href]),
     jsonld: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
     headings: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map(h => [+h.tagName[1], clean(h.textContent).slice(0, 140)]),
     h1Px, largestOther: others.sort((a, b) => b.px - a.px)[0] || null, texts, words: clean(document.body.innerText).split(" ").length, text: document.body.innerText, fullText: (() => { const c = document.body.cloneNode(true); c.querySelectorAll("script,style,noscript,template,svg").forEach(n => n.remove()); return clean([...function* f(n) { for (const k of n.childNodes) k.nodeType === 3 ? yield k.data : yield* f(k); }(c)].join(" ")); })(),
     firstScreen: texts.filter(x => x.y < H).map(x => x.t).join(" | "), buttons, smallTargets, smallTargetsAt,
-    paragraphs, fields, forms: document.forms.length,
-    brokenAnchors: [...document.querySelectorAll('a[href^="#"]')].filter(a => a.hash.length > 1 && a.hash !== "#top" && !document.getElementById(decodeURIComponent(a.hash.slice(1)))).map(a => `${name(a) || "link"} → ${a.hash}`),
+    zoom, paragraphs, fields, forms: document.forms.length,
+    brokenAnchors: [...document.querySelectorAll('a[href*="#"]')].filter(a => a.href.split("#")[0] === location.href.split("#")[0] && a.hash.length > 1 && !/^#[!/]|^#:~:/.test(a.hash) && a.hash !== "#top" && !document.getElementById(decodeURIComponent(a.hash.slice(1)))).map(a => `${name(a) || "link"} → ${a.hash}`),
     links: [...new Map([...document.querySelectorAll("a[href]")].map(a => [a.href, name(a) || clean(a.textContent)])).entries()],
-    linkTexts: [...document.querySelectorAll("a[href]")].map(name).filter(Boolean),
+    // A contact link that goes nowhere, and a form that is there to write to someone, not to sign up.
+    deadContact: [...document.querySelectorAll("a")].filter(a => visible(a) && /^(contact|cont[aá]ct|escr[ií]benos|email us|write to us|talk to us)/i.test(name(a)) && /^(#|javascript:.*)?$/i.test(a.getAttribute("href") || "") && !a.matches("[onclick],[role=button],[aria-haspopup],[aria-expanded],[aria-controls],[data-toggle],[data-bs-toggle]")).map(name),
+    messageForm: [...document.forms].some(f => visible(f) && (f.querySelector("textarea") || /\b(contact|message|mensaje|enquir|inquir|quote|cotiza|presupuesto|appointment|cita|reserv|book|escr[ií]b|write to|call me|call you|llam)/i.test(clean((f.closest("section,article,aside") || f).innerText)))),
     images: [...document.images].map(i => ({ at: at(i), src: i.currentSrc || i.src, alt: i.getAttribute("alt"), hidden: i.closest("[aria-hidden=true]") !== null, visible: visible(i), w: Math.round(i.getBoundingClientRect().width), natural: i.naturalWidth, h: Math.round(i.getBoundingClientRect().height) })),
     navVisible: nav.filter(visible).length, navTotal: nav.length,
   };
@@ -137,9 +145,23 @@ export function firstScreen() { // what fills the first screen, looking at a gri
 export function covered() { // how much of the screen is covered by something fixed that is not the header
   let n = 0, t = 0, what = "";
   for (let x = 1; x < 10; x++) for (let y = 1; y < 20; y++) {
-    t++; for (let e = document.elementFromPoint(innerWidth * x / 10, innerHeight * y / 20); e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed" || e.matches("dialog[open],[aria-modal=true]")) { if (!e.matches("header,nav") && !e.querySelector("header,nav")) { n++; what ||= (e.innerText || "").trim().replace(/\s+/g, " ").slice(0, 60); } break; }
+    t++; for (let e = document.elementFromPoint(innerWidth * x / 10, innerHeight * y / 20); e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed" || e.matches("dialog[open],[aria-modal=true]")) { if (!e.matches("header,nav") && !e.querySelector("header,nav,main")) { n++; what ||= (e.innerText || "").trim().replace(/\s+/g, " ").slice(0, 60); } break; }
   }
   return { area: n / t, what };
+}
+
+// Takes away what covers the page, such as a sign-up window, so that the page under it can be measured. It says whether there was something.
+export function uncover() {
+  let taken = 0; const total = document.body.innerText.length;
+  for (let i = 0; i < 4; i++) {
+    const hits = new Map(); let points = 0;
+    for (let x = 1; x < 10; x++) for (let y = 1; y < 20; y++) { points++; for (let e = document.elementFromPoint(innerWidth * x / 10, innerHeight * y / 20); e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed" || e.matches("dialog[open],[aria-modal=true]")) { hits.set(e, (hits.get(e) || 0) + 1); break; } }
+    const [top, n] = [...hits].sort((a, b) => b[1] - a[1])[0] || [], e = top?.closest("dialog[open]") || top; // an open window keeps the rest of the page out of reach
+    if (!e || n / points < .15 || e.matches("header,nav") || e.querySelector("header,nav,main") || e.innerText.length > total * .5) break;
+    if (e.matches("dialog[open]")) e.close(); e.style.setProperty("display", "none", "important"); taken++;
+  }
+  if (taken) { for (const e of [document.documentElement, document.body]) e.style.setProperty("overflow", "visible", "important"); document.querySelectorAll("[inert]").forEach(e => { e.inert = false; }); }
+  return taken > 0;
 }
 
 export function onScreen() { // links and buttons that can really be seen and tapped right now
@@ -207,4 +229,22 @@ export async function contrastInImage(base64, items, width) {
     }
     all.sort((m, n) => m - n); return [i, +all[Math.floor(all.length / 10)].toFixed(2), +all[Math.floor(all.length / 2)].toFixed(2)];
   });
+}
+
+// Text that gets cut inside a box of fixed height. With "grow", the small texts written in px are doubled too, as phones do when someone asks for larger text.
+export function cutOff(grow) {
+  const all = [...document.querySelectorAll("body *")].filter(e => !e.closest("svg,[aria-hidden=true]") && e.checkVisibility?.());
+  if (grow) { const sizes = all.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => [e, parseFloat(getComputedStyle(e).fontSize)]); for (const [e, px] of sizes) if (px === e.__lpiPx && px < 20) e.style.setProperty("font-size", px * 2 + "px", "important"); }
+  else for (const e of all) e.__lpiPx = parseFloat(getComputedStyle(e).fontSize);
+  const out = [];
+  for (const e of all) {
+    const s = getComputedStyle(e), cut = /hidden|clip/.test(s.overflowY) && e.clientHeight > 12 && e.clientWidth > 12 && e.scrollHeight > e.clientHeight + 6 && e.innerText?.trim();
+    if (!grow) { e.__lpiCut = !!cut; continue; }
+    if (!cut || e.__lpiCut) continue;
+    // Only if a text really ends below the edge: decoration that sticks out does not count.
+    const edge = e.getBoundingClientRect().bottom, w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let lost = "";
+    while (!lost && w.nextNode()) if (w.currentNode.data.trim()) { const g = document.createRange(); g.selectNodeContents(w.currentNode); if (g.getBoundingClientRect().bottom > edge + 6 && g.getBoundingClientRect().height > 0) lost = w.currentNode.data.trim().replace(/\s+/g, " "); }
+    if (lost && !out.some(x => x.t === lost.slice(0, 50))) out.push({ at: window.__lpiAt?.(e) || e.tagName.toLowerCase(), t: lost.slice(0, 50) });
+  }
+  return out;
 }
