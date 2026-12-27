@@ -11,6 +11,7 @@ Checks whether your landing page persuades and whether it works: 52 points measu
 - **A map of the page** with a number where each change goes, and what already works, so nobody breaks it.
 - **A before and after** of each change that can be seen, taken on the real page with the place marked. The site itself is never touched.
 - **For one visitor, if you want.** Say who visits or what they want, and the page is reviewed through their eyes, with a prediction: they would act, look around or leave. If you do not say it, the review is general.
+- **Where the main button leads.** It opens that page once, without filling in or sending anything, to see whether it keeps the promise and to take the price and the conditions from there. If a proposed text has a figure that is not on your site, it warns before building the report.
 - **One HTML report** you can send to anyone. It opens with a few changes in order, each with its final text. Below, each group has its score and a “See details” button with its points and the evidence; the screenshots open the same way.
 
 See the [results on real pages](examples/README.md).
@@ -114,13 +115,13 @@ The points, weights and criteria are in [`src/points.mjs`](src/points.mjs).
 - Speed is measured on a simulated phone and changes between runs. It does not replace data from real visits.
 - Attention and what the visitor would do are predictions, not a study with people. The prediction does not change any score.
 - The program can be wrong. Check each failure by hand before you trust it; you can correct it in `judgments.json`.
-- It does not open pages behind a login or submit forms.
+- It does not open pages behind a login, press buttons that are not links or submit forms.
 - The “after” images are previews. The real result depends on how the page is built.
 - It finds problems. It does not guarantee sales or Google rankings.
 
 ## Privacy
 
-The program runs on your computer and has no account or server of its own. It opens the page you give it, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
+The program runs on your computer and has no account or server of its own. It opens the page you give it, opens once the page its main button leads to, checks all of its links, opens it again to take the before and after, and saves the report in a local folder. When you use it as a skill, Claude reads the page text and the screenshots to judge the 28 points.
 
 ## Tests
 

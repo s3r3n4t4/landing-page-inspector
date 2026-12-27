@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { openBrowser, wait } from "./browser.mjs";
 import * as P from "./inpage.mjs";
 import { mainAction } from "./action.mjs";
+import { nextStep } from "./next.mjs";
 import { request, requestText, owner, fileName, isAllowed, findKeys, findPrivateFiles, checkLinks } from "./network.mjs";
 
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -56,10 +57,10 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     d.ttfb = median(d.firstBytes); d.answer = median(answers);
 
     // From here on time is no longer measured, so the parts run at the same time.
-    log("Mobile, desktop, motion and server");
+    log("Mobile, desktop, motion, server and where the main button leads");
     await Promise.all([mobile(), menu(), narrow(), desktop(), motion()]);
     d.main = mainAction(d.desktop, d.mobile, cta);
-    await Promise.all([server(), sharing(), ...d.desktop.hreflang.filter(([l, h]) => l !== "x-default" && new URL(h).host === new URL(d.url).host).slice(0, 6).map(version)]);
+    await Promise.all([server(), sharing(), nextStep(nav, d, { language, dir }).then(x => { d.next = x; }), ...d.desktop.hreflang.filter(([l, h]) => l !== "x-default" && new URL(h).host === new URL(d.url).host).slice(0, 6).map(version)]);
     d.versions.sort((a, b) => a.lang.localeCompare(b.lang));
   } finally { await nav.close(); }
   return d;

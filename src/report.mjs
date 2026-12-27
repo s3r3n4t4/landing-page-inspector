@@ -9,9 +9,9 @@ const NAME = { pass: "Pass", improve: "Can improve", fail: "Fail", na: "Not appl
 export function report({ url, date, points, dir, before, visitor, summary, keep = [], film = [], map, changes: written, small, previews = [] }) {
   const r = score(points), previous = before && score(before.points), { changes } = readChanges(written, r.first, small), many = changes.length !== 1, main = changes.filter(c => !c.small).length;
   const image = f => { const a = join(dir, "screenshots", f); return existsSync(a) ? `data:image/jpeg;base64,${readFileSync(a).toString("base64")}` : ""; };
-  const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
+  const shots = existsSync(join(dir, "screenshots")) ? readdirSync(join(dir, "screenshots")).filter(f => /^(desktop|mobile|open|next)-(\d\d|menu)\.jpg$/.test(f)).sort() : [];
   // Screenshots named in a piece of evidence link to the image.
-  const withShots = t => h(t).replace(/\b(?:desktop|mobile|open)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
+  const withShots = t => h(t).replace(/\b(?:desktop|mobile|open|next)-(?:\d\d|menu)\b/g, n => shots.includes(n + ".jpg") ? `<a href="#shot-${n}">${n}</a>` : n);
   const tone = g => g.label.split(" ")[0].toLowerCase(), cover = image("desktop-01.jpg");
   const number = Object.fromEntries(changes.flatMap((c, i) => c.points.map(p => [p.id, i + 1])));
   const source = p => p.corrected ? "Corrected by hand" : p.kind === "measured" ? "Measured" : "Opinion";
@@ -74,7 +74,7 @@ ${changes.length ? `<section><h2>${main > 1 ? `${main} changes, in order` : main
 <div class="bar"><button type="button" id="copy">Copy everything</button><p id="notice" role="status">Paste it into Claude Code, Codex, Cursor or another AI that can edit your page.</p></div><pre id="intro" hidden>${h(intro(url, visitor, keep))}</pre><pre id="by-hand" tabindex="0" hidden></pre></section>` : "<h2>Nothing to change</h2><p>Every point that applies passes.</p>"}
 <h2>Score by group</h2><p>Press “See details” to open a group: its points, and the evidence for each one.</p>
 ${r.groups.map(group).join("\n")}
-${shots.length ? `<details class="shots"><summary><span>Screenshots<small>${shots.length} images</small></span>${more}</summary>${[["mobile", "Mobile", 170], ["desktop", "Desktop", 360], ["open", "Desktop with collapsed sections open", 360]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div>` : ""; }).join("")}</details>` : ""}
+${shots.length ? `<details class="shots"><summary><span>Screenshots<small>${shots.length} images</small></span>${more}</summary>${[["mobile", "Mobile", 170], ["desktop", "Desktop", 360], ["open", "Desktop with collapsed sections open", 360], ["next", "Where the main button leads", 170]].map(([t, n, w]) => { const f = shots.filter(x => x.startsWith(t)); return f.length ? `<div class="grid" style="--w:${w}px">${f.map(x => `<figure id="shot-${x.slice(0, -4)}"><img loading="lazy" src="${image(x)}" alt="${n}, ${x.includes("menu") ? "menu open" : `screen ${+x.slice(-6, -4)}`}"><figcaption>${x.slice(0, -4)}</figcaption></figure>`).join("")}</div>` : ""; }).join("")}</details>` : ""}
 <p class="soft" style="margin-top:28px">“Measured” points were checked by a program in a browser. “Opinion” points were judged by an AI or a person with fixed criteria, and may vary a little. Speed was measured on a simulated phone. Only your visitors can tell you whether the page converts.</p>
 </main><script>
 const $ = s => document.querySelector(s), button = $("#copy"), total = document.querySelectorAll('.change').length, chosen = () => [...document.querySelectorAll(".change")].filter(c => c.querySelector("input").checked);
