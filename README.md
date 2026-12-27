@@ -38,12 +38,6 @@ Choose the assistant you use. The commands are the same in PowerShell, macOS and
 git clone https://github.com/s3r3n4t4/landing-page-inspector.git "$HOME/.claude/skills/landing-page-inspector"
 ```
 
-Open a new session and type:
-
-```
-/landing-page-inspector Review my landing page https://example.com
-```
-
 ### ChatGPT / Codex
 
 Codex uses the same kind of skill in the terminal, in your editor and in the ChatGPT desktop app, and reads it from this folder:
@@ -51,16 +45,6 @@ Codex uses the same kind of skill in the terminal, in your editor and in the Cha
 ```
 git clone https://github.com/s3r3n4t4/landing-page-inspector.git "$HOME/.agents/skills/landing-page-inspector"
 ```
-
-Open your project in Codex and type:
-
-```
-$landing-page-inspector Review my landing page https://example.com
-```
-
-In the ChatGPT desktop app, type `@` and choose the skill instead of writing `$landing-page-inspector`. If it does not show up, restart the app.
-
-Codex runs without internet access by default, so it will ask for your permission to open the page. Approve it: without it, nothing can be measured.
 
 ChatGPT on the web is not covered: the skill runs a program and opens a browser on your computer.
 
@@ -86,9 +70,27 @@ To see which version you have, use the same command with `describe --tags` inste
 
 To hear about new versions, choose **Watch → Custom → Releases** at the top of this repository.
 
-### What to ask for
+## Use it
 
-Those messages give you a general review. To review the page for someone in particular, say who visits, what they want, or both:
+Open a new session in your assistant and ask for the review.
+
+In Claude Code:
+
+```
+/landing-page-inspector Review my landing page https://example.com
+```
+
+In Codex:
+
+```
+$landing-page-inspector Review my landing page https://example.com
+```
+
+In the ChatGPT desktop app, type `@` and choose the skill instead of writing `$landing-page-inspector`. If it does not show up, restart the app.
+
+Codex runs without internet access by default, so it will ask for your permission to open the page. Approve it: without it, nothing can be measured.
+
+That gives you a general review. To review the page for someone in particular, say who visits, what they want, or both:
 
 > Review https://example.com as the owner of a small bakery who wants to know the price
 
