@@ -1,0 +1,10 @@
+// Lava and On fire are also looked at while they are alive, on the screens between the two that are filmed.
+import { test } from "node:test"; import assert from "node:assert/strict"; import { mkdtempSync, rmSync, writeFileSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
+import { film } from "../src/film.mjs"; import { serve } from "../src/files.mjs"; import { openBrowser } from "../src/browser.mjs"; import { read } from "../src/inpage.mjs";
+test("alive on other screens, words that fall on top of others are noticed; letters without a fill are not measured against themselves", async () => {
+  const d = mkdtempSync(join(tmpdir(), "lpi-alive-")); writeFileSync(join(d, "index.html"), `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>t</title><style>body{margin:0;font:20px system-ui}main{position:relative;height:90vh}p{position:absolute;top:20px;left:20px;margin:0}p+p{top:120px}@media(prefers-reduced-motion:no-preference) and (max-width:330px){p+p{top:22px}}h2{color:#fff;background:#fff;-webkit-text-fill-color:transparent}</style></head><body><main data-motion="A"><p>Two days in the oven</p><p>The mill is next door</p></main><h2>Painted somewhere else</h2></body></html>`);
+  const w = await serve(d); try {
+    const alive = await film(w.url, w.url, join(d, "f"), [{ id: "A", place: "page" }], { live: true }); assert.deepEqual(alive.notes, ["A at 320 × 640, while it is alive: the words “Two days in the oven” are on top of “The mill is next door”."]); assert.match(alive.speeds[0], /^A \d+$/);
+    const nav = await openBrowser(); try { const t = await nav.newTab({ width: 800, height: 600 }); await t.goTo(w.url); const r = await t.evaluate(read); assert.equal(r.texts.find(x => x.t === "Painted somewhere else").contrast, null); assert.ok(r.texts.find(x => x.t === "Two days in the oven").contrast > 15); } finally { await nav.close(); }
+  } finally { w.close(); rmSync(d, { recursive: true, force: true }); }
+});

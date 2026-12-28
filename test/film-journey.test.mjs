@@ -1,0 +1,11 @@
+// A hot idea that goes through several sections is followed from beginning to end.
+import { test } from "node:test"; import assert from "node:assert/strict"; import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
+import { film, stuck } from "../src/film.mjs"; import { serve } from "../src/files.mjs";
+test("a piece taller than the screen is followed while people go down", async () => {
+  const d = mkdtempSync(join(tmpdir(), "lpi-journey-")); writeFileSync(join(d, "index.html"), `<!DOCTYPE html><meta name="viewport" content="width=device-width"><style>body{margin:0}section{height:1000px}.o{position:sticky;top:40vh;width:80px;height:80px;background:#80f}</style><h1>Hello there</h1><div data-motion="A"><div class="o" aria-hidden="true"></div><section>One</section><section>Two</section><section>Three</section></div><script>const o=document.querySelector(".o");if(!matchMedia("(prefers-reduced-motion: reduce)").matches)addEventListener("scroll",()=>{o.style.transform="translateX("+scrollY/20+"px)"})</script>`);
+  const w = await serve(d); try { const r = await film(w.url, w.url, join(d, "film"), [{ id: "A", place: "journey" }]); assert.deepEqual(r.notes, []); assert.equal(r.sheets.length, 3); for (const f of r.sheets) assert.ok(statSync(f).size > 20000, f); } finally { w.close(); rmSync(d, { recursive: true, force: true }); }
+});
+test("a page that people cannot scroll is found, even if code can", async () => {
+  const d = mkdtempSync(join(tmpdir(), "lpi-stuck-")), page = style => `<!DOCTYPE html><html style="${style}"><meta name="viewport" content="width=device-width"><body style="margin:0"><p style="height:3000px">Words</p></body></html>`; writeFileSync(join(d, "locked.html"), page("overflow:hidden;height:100%")); writeFileSync(join(d, "free.html"), page(""));
+  const w = await serve(d); try { assert.deepEqual(await stuck({ computer: w.url + "free.html", phone: w.url + "free.html" }), []); const r = await stuck({ computer: w.url + "locked.html", phone: w.url + "free.html" }); assert.equal(r.length, 1); assert.match(r[0], /cannot be scrolled .* on a computer/); } finally { w.close(); rmSync(d, { recursive: true, force: true }); }
+});

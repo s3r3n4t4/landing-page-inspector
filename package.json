@@ -1,7 +1,7 @@
 {
   "name": "landing-page-inspector",
-  "version": "0.4.0",
-  "description": "Reviews a landing page on 80 points: offer, copy, attention, design, conversion, mobile, speed, SEO, robots and AI, accessibility, security and more.",
+  "version": "0.5.0",
+  "description": "Gives your landing page back already improved, in three versions, after reviewing it on 80 points: offer, copy, attention, design, conversion, mobile, speed, SEO, robots and AI, accessibility, security and more.",
   "type": "module",
   "bin": { "landing-page-inspector": "inspect.mjs" },
   "engines": { "node": ">=22" },

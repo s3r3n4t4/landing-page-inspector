@@ -127,13 +127,14 @@ export async function measure(url, { language = "en-US,en;q=0.9", cta = "", mine
     await t.evaluate(() => { const e = document.createElement("i"); e.tabIndex = -1; document.body.prepend(e); e.focus({ preventScroll: true }); e.remove(); });
     d.focus = [];
     for (let i = 0; i < 25; i++) { for (const type of ["rawKeyDown", "keyUp"]) await t.cdp("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); const f = await t.evaluate(P.focus); if (!f) break; d.focus.push(f); }
+    d.focusTaken = first && !d.focus.length; // a notice that was closed from outside may still be holding the keyboard
     await t.evaluate(() => document.activeElement?.blur()); // otherwise the focus outline shows in the next screenshots
     // Opens collapsed parts so hidden images load. It only presses buttons that declare they open something.
     d.opened = await t.evaluate(async () => { let n = 0; document.querySelectorAll("details:not([open])").forEach(x => { x.open = true; n++; }); for (const b of [...document.querySelectorAll("main button[aria-expanded=false],section button[aria-expanded=false]")].slice(0, 40)) { b.click(); n++; await new Promise(r => setTimeout(r, 60)); } document.querySelectorAll("img").forEach(i => { i.loading = "eager"; }); return n; });
     await wait(400); await t.evaluate(P.scrollThrough);
     // What was collapsed often holds the proof, so it is captured too.
     if (d.opened && await t.evaluate(() => document.documentElement.scrollHeight) > d.desktop.height + 200) d.screenshots.open = await takeScreenshots(t, screenshots, "open", 20);
-    d.images = await t.evaluate(() => [...document.images].filter(i => i.getAttribute("src")).map(i => { const r = i.getBoundingClientRect(); return { src: i.currentSrc || i.src, broken: i.complete && i.naturalWidth === 0, h: Math.round(r.height), natural: i.naturalWidth, w: Math.round(r.width), zoomable: !!i.closest("button,[role=button]") || /zoom-in/.test(getComputedStyle(i).cursor) }; }));
+    d.images = await t.evaluate(() => [...document.images].filter(i => i.getAttribute("src")).map(i => { const r = i.getBoundingClientRect(); return { src: i.currentSrc || i.src, broken: i.complete && i.naturalWidth === 0, h: Math.round(r.height), natural: i.naturalWidth, w: Math.round(getComputedStyle(i).objectFit === "cover" && i.naturalHeight ? Math.max(r.width, r.height * i.naturalWidth / i.naturalHeight) : r.width), zoomable: !!i.closest("button,[role=button]") || /zoom-in/.test(getComputedStyle(i).cursor) }; }));
     const requests = requestsFrom(t.events); d.errors = [...new Set(errors(t.events))];
     // Only what people notice: no analytics calls, which often fail without affecting anyone.
     const failed = requests.filter(x => (x.status >= 400 || x.failure) && /^(Stylesheet|Script|Font|Media|Document)$/.test(x.type)).map(x => ({ u: new URL(x.url), reason: x.status >= 400 ? x.status : x.failure })), site = owner(new URL(d.desktop.url).hostname);

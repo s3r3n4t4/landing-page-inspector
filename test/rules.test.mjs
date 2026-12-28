@@ -19,7 +19,7 @@ test("file names carry no identifiers", () => { assert.equal(fileName("https://x
 const text = (where, before, after) => ({ where, before, after }), url = "https://example.com/";
 test("each point goes in one change and each place has one text", () => {
   const first = score(all("pass", { "seo-title": { status: "fail" }, "speed-lcp": { status: "fail" }, "seo-canonical": { status: "improve" } })).first;
-  const { changes, notes } = readChanges([{ title: "A", how: "a", points: ["seo-title", "offer-clarity", "nope"], texts: [text("the title", "Hello", "One"), text("The Title", "", "Two"), text("the heading", "hello", "Three"), text("empty", "", " ")] }, { title: "B", how: "b", points: ["seo-title", "speed-lcp"] }, { title: "no how" }], first);
+  const { changes, notes } = readChanges([{ title: "A", how: "a", points: ["seo-title", "offer-clarity", "nope"], texts: [text("the title", "Hello to everyone who comes in", "One"), text("The Title", "", "Two"), text("the heading", "hello to everyone who comes in", "Three"), text("empty", "", " ")] }, { title: "B", how: "b", points: ["seo-title", "speed-lcp"] }, { title: "no how" }], first);
   assert.deepEqual(changes.map(c => [c.title, c.points.map(p => p.id)]), [["A", ["seo-title"]], ["B", ["speed-lcp"]], ["One smaller fix", ["seo-canonical"]]]);
   assert.deepEqual(changes[0].texts.map(x => x.after), ["One"]); assert.equal(notes.length, 6);
 });
@@ -31,6 +31,7 @@ test("the report has one button, and it copies every change with its texts and c
   assert.equal(html.match(/<button/g).length, 1); for (const t of ["Good &lt;page&gt;.", "Title &lt;new&gt;", "New text for the title (replaces the whole text that today starts with “Hello”):", '&lt;link rel=&quot;canonical&quot; href=&quot;https://example.com/&quot;&gt;', "Solved by change 1"]) assert.ok(html.includes(t), t);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, "repeated ids");
   assert.ok(!report({ url, date: "today", dir: ".", points: all("pass") }).includes("<button"));
+  const way = more => report({ url, date: "today", dir: ".", points, ...more }).match(/<header>([\s\S]*?)<\/header>/)[1]; assert.match(way({ improved: true, proposals: true }), /<a class="go" href="proposals\.html">See the proposals</, "the way back is on top, where the proposals have the way here"); assert.match(way({ improved: true }), /href="improved\.html"/); assert.ok(!way({}).includes("<a "));
 });
 test("the visitor appears in the report and in the copied texts, without changing the scores", () => {
   const points = all("improve"), v = readVisitor({ who: "Ana <b>, who runs a bakery.", goal: "To get a price.", result: "leaves", steps: [{ sees: "A slogan.", does: "Scrolls." }, { sees: "", does: "x" }], why: "No price." });
@@ -57,4 +58,8 @@ test("what is minor goes together at the end, and what works is kept", () => {
   assert.match(readChanges([{ ...one, impact: "low" }, { ...one, title: "B", points: [] }], first).notes.join(), /put it first: Fix the title/);
   const html = report({ url, date: "today", dir: ".", points, keep: ["The headline <b>."], changes: [one], small: [{ how: "Add the address.", points: ["seo-canonical", "speed-cache"] }] });
   for (const t of ["High impact", "Takes minutes", "What already works", "One smaller fix", "This already works; leave it as it is: The headline &lt;b&gt;.", "- Add the address."]) assert.ok(html.includes(t), t); assert.equal(html.match(/<button/g).length, 1);
+});
+test("two buttons with the same words are two places, and a small fix can wait for the owner", () => {
+  const { changes, notes } = readChanges([{ title: "A", how: "a", impact: "low", effort: "hours", kind: "text", texts: [{ where: "the first button", before: "Submit", after: "Order" }, { where: "the button of the form", before: "Submit", after: "Send" }] }], [], [{ how: "Add a photo.", waiting: "A photo." }, { how: "Tidy." }]);
+  assert.equal(notes.length, 0); assert.deepEqual(changes[0].texts.map(t => t.after), ["Order", "Send"]); assert.equal(changes[1].waiting, "A photo.");
 });

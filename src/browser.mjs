@@ -58,6 +58,7 @@ export async function openBrowser() {
       await cdp("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1638400 / 8, uploadThroughput: 750000 / 8 });
       await cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
     }
+    if (!slow) await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${freeBox})()` }); // not while the speed is measured
     if (before) await cdp("Page.addScriptToEvaluateOnNewDocument", { source: before });
     const evaluate = async (f, ...args) => {
       const r = await cdp("Runtime.evaluate", { expression: typeof f === "string" ? f : `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true });
@@ -89,4 +90,22 @@ export async function openBrowser() {
       try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Windows releases it later */ }
     },
   };
+}
+
+// Some sites go down inside a box as tall as the screen, and the page itself never moves. Seen from outside it has one screen. This lets the box grow, so that the whole page is there; what was on top stays on top.
+export function freeBox() {
+  if (window.top !== window || !/^(https?|file):$/.test(location.protocol)) return; let tries = 0;
+  const important = (e, o) => { for (const k in o) e.style.setProperty(k, o[k], "important"); };
+  const free = () => {
+    const root = document.documentElement, H = innerHeight, W = root.clientWidth; if (!document.body || document.querySelector("[data-motion]") || root.scrollHeight - H > 100) return false;
+    let box = null; for (const e of document.body.querySelectorAll("*")) if (e.scrollHeight - e.clientHeight > 100 && e.clientHeight > H * .6 && e.clientWidth > W * .8 && /auto|scroll/.test(getComputedStyle(e).overflowY) && !e.closest("dialog,[role=dialog],[aria-modal=true]") && (!box || e.scrollHeight > box.scrollHeight)) box = e;
+    if (!box) return false; const y = box.scrollTop;
+    for (let e = box; e; e = e.parentElement) {
+      // What the page keeps still around the box, such as its bar, goes on being there.
+      for (const s of e.parentElement?.children || []) { if (s === e) continue; const c = getComputedStyle(s), r = s.getBoundingClientRect(); if (r.height > 8 && r.height < H * .35 && r.width > W * .8 && r.top < 4 && /static|relative/.test(c.position) && s.compareDocumentPosition(e) & 4) important(s, { position: "sticky", top: "0", "z-index": c.zIndex === "auto" ? "10" : c.zIndex }); }
+      const c = getComputedStyle(e), out = /absolute|fixed/.test(c.position); important(e, { height: "auto", "max-height": "none", overflow: "visible", ...(e !== box && { contain: "none", transform: "none" }), ...(out && { position: "relative", inset: "auto" }) }); if (e === root) break;
+    }
+    root.setAttribute("data-freed", ""); if (y) scrollTo(0, y); return true;
+  };
+  const timer = setInterval(() => { if (free() || ++tries > 80) clearInterval(timer); }, 150);
 }

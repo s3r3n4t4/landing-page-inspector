@@ -66,7 +66,7 @@ export function read() {
     seen.add(e);
     const s = getComputedStyle(e), r = e.getBoundingClientRect(), t = clean([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(" "));
     if (!t || s.clipPath !== "none" || r.width < 2) continue;
-    const color = rgb(s.color), px = parseFloat(s.fontSize), large = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
+    const color = rgb(s.webkitTextFillColor || s.color), px = parseFloat(s.fontSize), large = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
     pending.push([e, walker.currentNode, color]);
     texts.push({ at: at(e), color: s.color, t: t.slice(0, 90), n: t.length, px, family: s.fontFamily.split(",")[0].replace(/["']/g, ""), y: r.top + scrollY, link: !!e.closest("a,button"), disabled: !!e.closest("[disabled],[aria-disabled=true]"), contrast: null, minimum: large ? 3 : 4.5 });
   }
@@ -162,6 +162,33 @@ export function uncover() {
   }
   if (taken) { for (const e of [document.documentElement, document.body]) e.style.setProperty("overflow", "visible", "important"); document.querySelectorAll("[inert]").forEach(e => { e.inert = false; }); }
   return taken > 0;
+}
+
+// Many pages fade each part in when people reach it and hide it again when they leave. Saved from the top, they would be empty.
+// It goes down the page looking at what is really seen, and then leaves it as it was seen. Before scrolling, call it with "true" to look only at the first screen.
+export async function asReached(onlyLook) {
+  const seen = window.__seen ||= new Map(), rest = ms => new Promise(r => setTimeout(r, ms)), leaf = e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
+  const look = () => { for (const e of document.body.querySelectorAll("*")) { const r = e.getBoundingClientRect(); if (r.width < 20 || r.height < 12 || Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) < Math.min(r.height, innerHeight) * .4) continue; const s = getComputedStyle(e); if (+s.opacity >= .95 && s.visibility === "visible") { const was = seen.get(e) || { at: new Set() }; was.transform = s.transform; was.at.add(Math.round(r.top + scrollY)); seen.set(e, was); } } };
+  look(); if (onlyLook) { window.__first = new Map([...document.body.querySelectorAll("*")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top < innerHeight && r.bottom > 0; }).map(e => { const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return [e, { opacity: +s.opacity, transform: s.transform, inside: Math.min(r.bottom, innerHeight) - r.top >= r.height * .6 }]; })); return []; }
+  for (let y = 0, n = 0; y < document.documentElement.scrollHeight && n < 30; y += innerHeight * .75, n++) { scrollTo({ top: y, behavior: "instant" }); for (let i = 0; i < 4; i++) { await rest(120); } look(); }
+  scrollTo({ top: 0, behavior: "instant" }); await rest(1500);
+  const hidden = e => { const s = getComputedStyle(e); return +s.opacity < .05 || s.visibility === "hidden"; }, boxes = root => [...root.querySelectorAll("*"), root].filter(e => leaf(e) && !e.closest("script,style,noscript")).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 2 && r.height > 2);
+  // The first screen is the one people saw when they arrived. If it is a scene that changes as they scroll, it goes back to its beginning.
+  const first = window.__first || new Map(), scene = [...first].some(([e, was]) => e.isConnected && was.opacity >= .95 && hidden(e) && (e.innerText || e.textContent).trim().length > 5 && e.getClientRects().length), kept = new Set(), lost = [], say = e => { const t = (e.innerText || e.textContent).replace(/\s+/g, " ").trim(); if (t.length > 20 && !lost.some(x => x.includes(t.slice(0, 40)))) lost.push(t.slice(0, 80)); };
+  if (scene) for (const [e, was] of first) { if (!e.isConnected) continue; const s = getComputedStyle(e); if (was.opacity < .05) { if (+s.opacity >= .05) e.style.opacity = "0"; kept.add(e); say(e); continue; } if (Math.abs(+s.opacity - was.opacity) > .02) e.style.opacity = String(was.opacity); if (s.transform !== was.transform) e.style.transform = was.transform; e.style.transition = "none"; e.style.animation = "none"; }
+  for (const [e, { transform, at }] of seen) {
+    if (!e.isConnected || kept.has(e) || !hidden(e) || !e.getClientRects().length) continue;
+    // It was already in the first screen, and hidden: it is what comes after, in the same place.
+    if (first.get(e)?.opacity < .05 && first.get(e).inside) { say(e); continue; }
+    // What was seen in another place belongs to a scene that goes with the scroll. If something else is now where it was, they take turns. Only one can be there.
+    const here = e.getBoundingClientRect().top + scrollY, moved = [...at].every(y => Math.abs(y - here) > 160);
+    const shown = boxes(document.body).filter(([x]) => !e.contains(x) && !x.contains(e) && x.checkVisibility({ visibilityProperty: true, opacityProperty: true })), taken = moved || boxes(e).some(([, a]) => shown.some(([, b]) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0 && h > 0 && w * h > a.width * a.height * .3; }));
+    if (taken) { say(e); continue; }
+    // The player of the copy takes this away when it knows how the site shows it.
+    e.setAttribute("data-lpi-kept", "");
+    e.style.opacity = "1"; if (getComputedStyle(e).visibility === "hidden") e.style.visibility = "visible"; if (getComputedStyle(e).transform !== transform) e.style.transform = transform;
+  }
+  return lost;
 }
 
 export function onScreen() { // links and buttons that can really be seen and tapped right now

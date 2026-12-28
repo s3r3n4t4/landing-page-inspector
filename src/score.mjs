@@ -1,3 +1,5 @@
+import { deed } from "./film.mjs";
+import { lacking, readMark } from "./memory.mjs";
 import { POINTS, GROUPS } from "./points.mjs";
 import { SNIPPETS } from "./snippets.mjs";
 const VALUE = { pass: 1, improve: .5, fail: 0 };
@@ -38,24 +40,49 @@ export function readChanges(list, first, small) {
   for (const c of Array.isArray(list) ? list : []) {
     if (!t(c?.title) || !t(c?.how)) { notes.push(`A change was left out because it has no title or no "how": ${t(c?.title) || "(no title)"}.`); continue; }
     // The same words can appear once in each language: they are different places if "where" names another language.
+    // A short text, such as “Submit”, can be on two buttons, so only "where" tells them apart.
     const texts = (Array.isArray(c.texts) ? c.texts : []).map(x => ({ where: t(x?.where), before: t(x?.before), after: t(x?.after), source: t(x?.source) })).filter(x => x.where && x.after).filter(x => {
-      const keys = [x.where, x.before && `${x.before} ${language(x.where)}`].filter(Boolean).map(k => k.toLowerCase().trim()), repeated = keys.some(k => places.has(k)); keys.forEach(k => places.add(k));
-      if (repeated) notes.push(`There were two texts for the same place, and only the first one stays: ${x.where}.`); return !repeated; });
+      const keys = [x.where, x.before.length > 25 && `${x.before} ${language(x.where)}`].filter(Boolean).map(k => k.toLowerCase().trim()), repeated = keys.some(k => places.has(k)); keys.forEach(k => places.add(k));
+      if (repeated) notes.push(`There were two texts for the same place, and only the first one stays: ${x.where}. If they are two places, say in "where" which is which.`); return !repeated; });
     const pick = (k, all) => all.includes(t(c[k]).toLowerCase()) ? t(c[k]).toLowerCase() : "", e = { impact: pick("impact", IMPACT), effort: pick("effort", EFFORT), kind: pick("kind", KIND) }, lacks = Object.keys(e).filter(k => !e[k]);
     if (lacks.length) notes.push(`This change needs ${lacks.join(", ")}: ${t(c.title)}.`);
-    changes.push({ ...e, title: t(c.title), why: t(c.why), how: t(c.how), texts, preview: c.preview, files: (Array.isArray(c.files) ? c.files : []).map(t).filter(Boolean).slice(0, 8), points: take(Array.isArray(c.points) ? c.points : []) });
+    changes.push({ ...e, title: t(c.title), why: t(c.why), how: t(c.how), texts, preview: c.preview, waiting: t(c.waiting), files: (Array.isArray(c.files) ? c.files : []).map(t).filter(Boolean).slice(0, 8), points: take(Array.isArray(c.points) ? c.points : []) });
   }
   if (changes.length > 7) notes.push(`There are ${changes.length} changes. Leave 7 or fewer, and move the least important to "small".`);
   changes.forEach((c, i) => { if (changes.slice(i + 1).some(o => c.impact && o.impact && IMPACT.indexOf(o.impact) < IMPACT.indexOf(c.impact))) notes.push(`A change with more impact comes after this one; put it first: ${c.title}.`); });
   const own = changes.length > 0, rest = own ? [] : [...left.values()], auto = (title, points) => ({ title, why: "", how: [...new Set(points.map(p => clean(p.fix)))].join(" "), texts: [], points });
   if (own) {
-    const items = (Array.isArray(small) ? small : []).filter(x => t(x?.how)).map(x => ({ how: t(x.how), points: take(Array.isArray(x.points) ? x.points : []) })), missed = [...left.values()];
+    const items = (Array.isArray(small) ? small : []).filter(x => t(x?.how)).map(x => ({ how: t(x.how), waiting: t(x.waiting), points: take(Array.isArray(x.points) ? x.points : []) })), missed = [...left.values()];
     if (missed.length) { items.push(...missed.map(p => ({ how: clean(p.fix), points: [p] }))); notes.push(`These points are not in any change or in "small": ${missed.map(p => p.id).join(", ")}.`); }
-    if (items.length) changes.push({ title: items.length === 1 ? "One smaller fix" : "Smaller fixes", why: "", how: "", small: items, texts: [], points: items.flatMap(x => x.points) });
+    if (items.length) changes.push({ title: items.length === 1 ? "One smaller fix" : "Smaller fixes", why: "", how: "", small: items, waiting: [...new Set(items.map(x => x.waiting).filter(Boolean))].join(" "), texts: [], points: items.flatMap(x => x.points) });
   }
   if (!own) for (const g of new Set(rest.map(p => p.group))) changes.push(auto(TOPIC[g], rest.filter(p => p.group === g)));
   return { changes, notes };
 }
+
+// The hot ideas: what makes people stop. They go apart from the corrections, with letters, so that a new change does not alter their names.
+// Inside, each letter is also a number, after any change: A is 101.
+export const PLACES = ["page", "opening", "component", "journey", "footer"], named = n => n > 100 ? String.fromCharCode(n - 36) : String(n), numberOf = k => /^[a-z]$/i.test(String(k).trim()) ? String(k).trim().toUpperCase().charCodeAt(0) + 36 : Number(k);
+// The levels that make the whole page again around one idea: "fire", and "lava", which also breaks one rule of every page. It is told in scenes, and each scene is written down and left out like a hot idea.
+const triesOf = x => (Array.isArray(x.try) ? x.try : []).filter(deed).slice(0, 8), HANDS = ["press", "drag", "type", "choose", "draw", "hold"];
+export function readBolder(x, name = "fire") {
+  const t = v => String(v || "").trim(), scenes = (Array.isArray(x?.scenes) ? x.scenes : []).filter(o => t(o?.title)), notes = []; if (!t(x?.title) && !scenes.length) return { ideas: [], notes };
+  const r = { title: t(x.title), idea: t(x.idea), breaks: t(x.breaks), keeps: t(x.keeps), takes: t(x.takes), risk: t(x.risk), layout: t(x.layout), reaches: t(x.reaches), ...(name === "lava" && { rule: t(x.rule).toLowerCase() }) }, lacks = [...Object.keys(r).filter(k => !r[k]), ...lacking(readMark(x.mark)).map(k => `mark.${k}`)]; if (lacks.length) notes.push(`"${name}" needs ${lacks.join(", ")}.`);
+  r.ideas = scenes.map((o, i) => ({ title: t(o.title), place: t(o.place).toLowerCase(), sells: t(o.sells), how: t(o.how), tries: triesOf(o), brand: "", waiting: t(o.waiting), texts: (Array.isArray(o.texts) ? o.texts : []).map(q => ({ where: t(q?.where), before: t(q?.before), after: t(q?.after), source: t(q?.source) })).filter(q => q.after), n: 101 + i, id: named(101 + i), points: [] }));
+  for (const o of r.ideas) { const miss = ["sells", "how"].filter(k => !o[k]); if (![...PLACES, "section"].includes(o.place)) miss.unshift("place"); if (miss.length) notes.push(`Scene ${o.id} needs ${miss.join(", ")}: ${o.title}.`); }
+  if (!r.ideas.length) notes.push(`"${name}" needs its scenes.`); return { ...r, picture: t(x.picture), phrase: t(x.phrase), mark: readMark(x.mark), notes };
+}
+export function readBold(list) {
+  const t = v => String(v || "").trim(), notes = [], ideas = (Array.isArray(list) ? list : []).filter(x => t(x?.title)).map((x, i) => ({ title: t(x.title), place: t(x.place).toLowerCase(), sells: t(x.sells), brand: t(x.brand), dares: t(x.dares), breaks: t(x.breaks), takes: t(x.takes), leap: x.leap === true, mark: readMark(x.mark), tries: triesOf(x), how: t(x.how), waiting: t(x.waiting), ...(t(x.place).toLowerCase() === "page" && { picture: t(x.picture), phrase: t(x.phrase), layout: t(x.layout), reaches: t(x.reaches) }), texts: (Array.isArray(x.texts) ? x.texts : []).map(o => ({ where: t(o?.where), before: t(o?.before), after: t(o?.after), source: t(o?.source) })).filter(o => o.after), n: 101 + i, id: named(101 + i), points: [] }));
+  for (const x of ideas) { const lacks = ["sells", "brand", "breaks", "dares", "how", "takes", ...(x.place === "page" ? ["layout", "reaches"] : [])].filter(k => !x[k]).concat(x.place === "page" ? [] : lacking(x.mark).map(k => `mark.${k}`)); if (!PLACES.includes(x.place)) lacks.unshift("place"); if (lacks.length) notes.push(`Hot idea ${x.id} needs ${lacks.join(", ")}: ${x.title}.`); }
+  for (const x of ideas) if (HANDS.includes(x.mark.people) && !x.tries.length && !x.waiting) notes.push(`Hot idea ${x.id} asks people to ${x.mark.people}, and the film does not know how. Say it in "try".`);
+  if (ideas.length && ideas[0].place !== "page") notes.push(`The first hot idea is the new design of the page: "place": "page". Without it, this version is today\'s page with things on top.`); if (ideas.slice(1).some(x => x.place === "page")) notes.push("The new design of the page is one, and it goes first."); if (ideas.filter(x => x.place !== "page").length > 4) notes.push(`There are ${ideas.length} hot ideas. Leave four or fewer: when everything moves, nothing stands out.`);
+  if (ideas.length && ideas.filter(x => x.leap).length !== 1) notes.push(`${ideas.some(x => x.leap) ? "Several hot ideas have" : "No hot idea has"} "leap": true. Exactly one is the leap: the one that takes the brand out of its box.`);
+  for (const p of ["opening", "journey", "footer"]) if (ideas.filter(x => x.place === p).length > 1) notes.push(`There are several hot ideas for the ${p}. Keep the best one.`);
+  return { ideas, notes };
+}
+// What whoever builds the page receives. The finished code of the piece goes in a file next to it.
+export const boldText = (x, file) => [`${x.id}. ${x.title}`, x.how && `What it does: ${clean(x.how)}`, x.sells && `What it is for: ${clean(x.sells)}`, x.brand && `Made with: ${clean(x.brand)}`, file && `The finished code, to adapt to the project: ${file}`].filter(Boolean).join("\n");
 
 export function score(points) {
   const groups = GROUPS.map(g => {

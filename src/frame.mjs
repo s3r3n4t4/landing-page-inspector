@@ -1,0 +1,10 @@
+// What the three pages that people open share: proposals.html, the page of each version and report.html.
+// The same colours, the same bar on top with the address, and the way to the other page always in the same place.
+export const place = url => { const u = new URL(url); return `URL: ${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}`; };
+export const FRAME = `:root{--t:#14181f;--s:#596273;--l:#d9dee7;--f:#eceff4;--a:#1f4fd8;--good:#0b6b43;--fair:#8a5300;--poor:#b3261e}*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,"Segoe UI",sans-serif;color:var(--t);background:var(--f)}a{color:var(--a)}:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 28px;position:sticky;top:0;z-index:2;background:var(--f)}.name{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:0;overflow-wrap:anywhere}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 20px;border:0;border-radius:8px;background:var(--a);color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.go:hover{background:#173fb0}
+.quiet{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border:1px solid var(--l);border-radius:8px;background:#fff;color:var(--t);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}.quiet:hover{border-color:var(--a)}
+fieldset{display:flex;border:0;margin:0;padding:3px;background:#dbe0e9;border-radius:9px;min-width:0}legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}fieldset label{position:relative;cursor:pointer}fieldset input{position:absolute;opacity:0;inset:0}fieldset span,fieldset a{display:block;padding:8px 18px;border-radius:7px;font-weight:600;color:var(--s);text-decoration:none;white-space:nowrap}fieldset a:hover{color:var(--t)}fieldset input:checked+span{background:#fff;color:var(--t);box-shadow:0 1px 3px #0003}fieldset input:focus-visible+span{outline:3px solid var(--a);outline-offset:2px}
+@media(max-width:760px){header{padding:14px 16px}}`;

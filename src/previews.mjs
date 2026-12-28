@@ -54,6 +54,8 @@ export async function previews(changes, { url, dir, language = "en-US,en;q=0.9",
     } catch (e) { notes.push(`The previews could not be made: ${e.message}`); } finally { await nav?.close(); }
     writeFileSync(list, JSON.stringify(taken.sort((a, b) => a.n - b.n), null, 2));
   }
+  // One that was not found, and is not the same place in another language, is a mistake in the quote.
+  changes.forEach((c, i) => { const g = taken.find(o => o.n === i + 1 && o.key === shown[i]?.key)?.gone || []; for (const x of c.texts) if (g.includes(x.before) && !/\bin \p{Lu}\p{L}+$/u.test(x.where)) notes.push(`The preview of change ${i + 1} leaves out ${x.where}: “${x.before}” is not on the page like that.`); });
   return { notes: notes.sort(), map: map?.pins.length ? { file: join(folder, "map.jpg"), height: map.height, pins: map.pins } : null, shown: shown.map(p => { if (!p || p.google) return p; const t = taken.find(o => o.n === p.n && o.key === p.key); return t ? { screen: p.screen, today: join(folder, t.today), after: t.after && join(folder, t.after) } : null; }) };
 }
 
@@ -63,11 +65,12 @@ async function take(nav, p, { url, folder, language }) {
     await t.goTo(url); await t.evaluate(scrollThrough); await wait(300);
     let lost = await t.evaluate(inPage, "find", p.edits), edits = p.edits;
     // Texts in another language are not on this page: it is enough to find the ones that are.
-    if (p.auto && lost.length < edits.length) { edits = edits.filter(e => !lost.includes(e.find)); lost = await t.evaluate(inPage, "find", edits); }
+    const gone = p.auto && lost.length < edits.length ? lost : [];
+    if (gone.length) { edits = edits.filter(e => !lost.includes(e.find)); lost = await t.evaluate(inPage, "find", edits); }
     if (lost.length) throw new Error(`this was not found on the page: “${lost[0]}”. Quote a visible text exactly, or use "css=" and a selector.`);
     const before = await t.evaluate(inPage, "mark", "#b3261e", 0), H = h => Math.round(Math.min(s.max, Math.max(260, h + 180)));
     const crop = async (r, height, lead) => t.cdp("Page.captureScreenshot", { format: "jpeg", quality: 80, captureBeyondViewport: false, clip: { x: r.scrollX + Math.max(0, Math.min(s.width - s.crop, r.x + r.w / 2 - s.crop / 2)), y: r.scrollY + Math.max(0, Math.min(s.height - height, r.y - lead)), width: s.crop, height, scale: 1 } }).then(x => Buffer.from(x.data, "base64"));
-    const change = edits.some(e => e.text || e.add || e.css || e.moveBefore || e.remove), first = { n: p.n, key: p.key, today: `change-${p.n}-today.jpg` };
+    const change = edits.some(e => e.text || e.add || e.css || e.moveBefore || e.remove), first = { n: p.n, key: p.key, today: `change-${p.n}-today.jpg`, gone };
     // The place sits at the same height in both images, so they can be compared at a glance.
     const lead = Math.max(20, (H(before.h) - before.h) / 2); await wait(150); const today = await crop(before, H(before.h), lead);
     if (!change) { writeFileSync(join(folder, first.today), today); return first; }
